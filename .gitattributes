@@ -1,0 +1,14 @@
+# Built viewer bundle, wasm and CAD fonts: keep byte-for-byte
+src/Searchlight.App/Viewer/** -text
+viewer-src/public/** -text
+
+# Left out of the public source export (scripts/export-public.ps1 uses git archive):
+# private working notes, screenshots and agent rules, and CAD fonts we may not redistribute
+Agent_Rules/** export-ignore
+docs/** export-ignore
+.devin/** export-ignore
+AGENTS.md export-ignore
+perf-baseline.md export-ignore
+scripts/export-public.ps1 export-ignore
+viewer-src/public/fonts/** export-ignore
+src/Searchlight.App/Viewer/fonts/** export-ignore

@@ -1,0 +1,17 @@
+// Searchlight company defaults. Rename to company.json and put it in either:
+//   %ProgramData%\Searchlight\company.json   (deploy via GPO / IT script; wins if present)
+//   next to Searchlight.App.exe               (ship it inside the installer)
+//
+// Additive: missing locations are added and exclusions merged in; nothing a user
+// added is removed. Changes are applied once per "Version" — bump it to roll out edits.
+{
+  "Version": 1,
+  "Roots": [
+    { "Name": "Photos",   "Path": "\\\\server\\photos", "ExcludedExtensions": ".xmp", "ExcludedPrefixes": "_med_, _sml_" },
+    { "Name": "Drawings", "Path": "\\\\server\\drawings" }
+  ],
+  "GlobalExcludedExtensions": ".bak, .tmp, .dwl, .dwl2",
+  "GlobalExcludedPrefixes": "~$",
+  // Copy new Searchlight-vX.Y.Z-Setup.exe files here; every PC is offered the update.
+  "UpdateFolder": "\\\\server\\IT\\Searchlight"
+}

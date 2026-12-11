@@ -1,0 +1,536 @@
+{
+  "huk": [
+    {
+      "Id": 1,
+      "Name": "huk.txt",
+      "Score": 250.0000020384651
+    },
+    {
+      "Id": 2,
+      "Name": "hukka_drawing.pdf",
+      "Score": 250.00000201688235
+    },
+    {
+      "Id": 17,
+      "Name": "huk_clean_photo.jpg",
+      "Score": 250.00000199575183
+    },
+    {
+      "Id": 5,
+      "Name": "notes_huk_mid.txt",
+      "Score": 100.00000199575182
+    },
+    {
+      "Id": 18,
+      "Name": "deep_000_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 19,
+      "Name": "deep_001_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 20,
+      "Name": "deep_002_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 21,
+      "Name": "deep_003_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 22,
+      "Name": "deep_004_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 23,
+      "Name": "deep_005_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 24,
+      "Name": "deep_006_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 25,
+      "Name": "deep_007_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 26,
+      "Name": "deep_008_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 27,
+      "Name": "deep_009_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 28,
+      "Name": "deep_010_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 29,
+      "Name": "deep_011_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 30,
+      "Name": "deep_012_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 31,
+      "Name": "deep_013_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 32,
+      "Name": "deep_014_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 33,
+      "Name": "deep_015_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 34,
+      "Name": "deep_016_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 35,
+      "Name": "deep_017_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 36,
+      "Name": "deep_018_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 37,
+      "Name": "deep_019_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 38,
+      "Name": "deep_020_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 39,
+      "Name": "deep_021_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 40,
+      "Name": "deep_022_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 41,
+      "Name": "deep_023_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 42,
+      "Name": "deep_024_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 43,
+      "Name": "deep_025_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 44,
+      "Name": "deep_026_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 45,
+      "Name": "deep_027_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 46,
+      "Name": "deep_028_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 47,
+      "Name": "deep_029_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 48,
+      "Name": "deep_030_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 49,
+      "Name": "deep_031_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 50,
+      "Name": "deep_032_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 51,
+      "Name": "deep_033_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 52,
+      "Name": "deep_034_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 53,
+      "Name": "deep_035_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 54,
+      "Name": "deep_036_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 55,
+      "Name": "deep_037_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 56,
+      "Name": "deep_038_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 57,
+      "Name": "deep_039_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 58,
+      "Name": "deep_040_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 59,
+      "Name": "deep_041_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 60,
+      "Name": "deep_042_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 61,
+      "Name": "deep_043_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 62,
+      "Name": "deep_044_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 63,
+      "Name": "deep_045_huk.txt",
+      "Score": 100.00000197505948
+    }
+  ],
+  "part": [
+    {
+      "Id": 7,
+      "Name": "party.xlsx",
+      "Score": 256.2336999862141
+    },
+    {
+      "Id": 6,
+      "Name": "part_list.csv",
+      "Score": 256.1676991292565
+    },
+    {
+      "Id": 8,
+      "Name": "apartment.docx",
+      "Score": 100
+    }
+  ],
+  "h": [
+    {
+      "Id": 1,
+      "Name": "huk.txt",
+      "Score": 250.0000020384651
+    },
+    {
+      "Id": 9,
+      "Name": "h_start.txt",
+      "Score": 250.00000201688235
+    },
+    {
+      "Id": 2,
+      "Name": "hukka_drawing.pdf",
+      "Score": 250.00000201688235
+    },
+    {
+      "Id": 17,
+      "Name": "huk_clean_photo.jpg",
+      "Score": 250.00000199575183
+    },
+    {
+      "Id": 10,
+      "Name": "a_h_end.txt",
+      "Score": 100.00000199575182
+    },
+    {
+      "Id": 5,
+      "Name": "notes_huk_mid.txt",
+      "Score": 100.00000199575182
+    },
+    {
+      "Id": 18,
+      "Name": "deep_000_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 19,
+      "Name": "deep_001_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 20,
+      "Name": "deep_002_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 21,
+      "Name": "deep_003_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 22,
+      "Name": "deep_004_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 23,
+      "Name": "deep_005_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 24,
+      "Name": "deep_006_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 25,
+      "Name": "deep_007_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 26,
+      "Name": "deep_008_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 27,
+      "Name": "deep_009_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 28,
+      "Name": "deep_010_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 29,
+      "Name": "deep_011_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 30,
+      "Name": "deep_012_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 31,
+      "Name": "deep_013_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 32,
+      "Name": "deep_014_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 33,
+      "Name": "deep_015_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 34,
+      "Name": "deep_016_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 35,
+      "Name": "deep_017_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 36,
+      "Name": "deep_018_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 37,
+      "Name": "deep_019_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 38,
+      "Name": "deep_020_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 39,
+      "Name": "deep_021_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 40,
+      "Name": "deep_022_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 41,
+      "Name": "deep_023_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 42,
+      "Name": "deep_024_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 43,
+      "Name": "deep_025_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 44,
+      "Name": "deep_026_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 45,
+      "Name": "deep_027_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 46,
+      "Name": "deep_028_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 47,
+      "Name": "deep_029_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 48,
+      "Name": "deep_030_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 49,
+      "Name": "deep_031_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 50,
+      "Name": "deep_032_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 51,
+      "Name": "deep_033_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 52,
+      "Name": "deep_034_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 53,
+      "Name": "deep_035_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 54,
+      "Name": "deep_036_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 55,
+      "Name": "deep_037_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 56,
+      "Name": "deep_038_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 57,
+      "Name": "deep_039_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 58,
+      "Name": "deep_040_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 59,
+      "Name": "deep_041_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 60,
+      "Name": "deep_042_huk.txt",
+      "Score": 100.00000197505948
+    },
+    {
+      "Id": 61,
+      "Name": "deep_043_huk.txt",
+      "Score": 100.00000197505948
+    }
+  ],
+  "project report": [
+    {
+      "Id": 11,
+      "Name": "project report.txt",
+      "Score": 262.335398258513
+    },
+    {
+      "Id": 3,
+      "Name": "report.docx",
+      "Score": 11.3531784262358
+    }
+  ],
+  "zzz_no_match_zzz": []
+}

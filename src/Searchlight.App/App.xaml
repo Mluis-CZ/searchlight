@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Application
+    x:Class="Searchlight.App.App"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
+            </ResourceDictionary.MergedDictionaries>
+            <!-- Compact side-panel section headers -->
+            <x:Double x:Key="ExpanderMinHeight">44</x:Double>
+            <!-- Fluent icon palette: Windows 11 icon tones per theme (blue = system blue, not the
+                 user accent; folder = Explorer yellow). Used for tinted section tiles and menu icons. -->
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Default">
+                    <SolidColorBrush x:Key="IconBlueBrush" Color="#60CDFF" />
+                    <SolidColorBrush x:Key="IconRedBrush" Color="#FF99A4" />
+                    <SolidColorBrush x:Key="IconPurpleBrush" Color="#C8A6FF" />
+                    <SolidColorBrush x:Key="IconTealBrush" Color="#4DD6C4" />
+                    <SolidColorBrush x:Key="IconOrangeBrush" Color="#FFB561" />
+                    <SolidColorBrush x:Key="IconGreenBrush" Color="#6CCB5F" />
+                    <SolidColorBrush x:Key="IconAmberBrush" Color="#FCE100" />
+                    <SolidColorBrush x:Key="IconGrayBrush" Color="#C5C5C5" />
+                    <SolidColorBrush x:Key="IconFolderBrush" Color="#FFC83D" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="IconBlueBrush" Color="#005FB8" />
+                    <SolidColorBrush x:Key="IconRedBrush" Color="#C42B1C" />
+                    <SolidColorBrush x:Key="IconPurpleBrush" Color="#7A4EC2" />
+                    <SolidColorBrush x:Key="IconTealBrush" Color="#00796B" />
+                    <SolidColorBrush x:Key="IconOrangeBrush" Color="#C25E00" />
+                    <SolidColorBrush x:Key="IconGreenBrush" Color="#0F7B0F" />
+                    <SolidColorBrush x:Key="IconAmberBrush" Color="#9D5D00" />
+                    <SolidColorBrush x:Key="IconGrayBrush" Color="#5F5F5F" />
+                    <SolidColorBrush x:Key="IconFolderBrush" Color="#E0A100" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="HighContrast">
+                    <SolidColorBrush x:Key="IconBlueBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="IconRedBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="IconPurpleBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="IconTealBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="IconOrangeBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="IconGreenBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="IconAmberBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="IconGrayBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="IconFolderBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

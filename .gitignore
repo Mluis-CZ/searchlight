@@ -1,0 +1,26 @@
+## Build output
+bin/
+obj/
+artifacts/
+dist/
+*.binlog
+
+## IDE / user state
+.vs/
+*.user
+*.suo
+.idea/
+
+## Test results
+TestResults/
+
+## Windows reserved-name artifact from shell redirects
+nul
+
+## Preview viewer sources (built output is committed under src/Searchlight.App/Viewer)
+viewer-src/node_modules/
+viewer-src/public/workers/
+viewer-src/samples/
+
+## Organisation defaults are passed to release.ps1 -CompanyConfig, never committed
+installer/company.json
