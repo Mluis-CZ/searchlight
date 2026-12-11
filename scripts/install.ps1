@@ -36,6 +36,9 @@ $p = Start-Process $Setup -ArgumentList @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/
 $p.WaitForExit()
 if ($p.ExitCode -ne 0) { throw "Setup failed (exit $($p.ExitCode)); see $log" }
 
-$exe = @("Programs\Searchlight", "Programs\BFI Search") | ForEach-Object { Join-Path $env:LOCALAPPDATA "$_\Searchlight.App.exe" } | Where-Object { Test-Path $_ } | Select-Object -First 1
+# Where Setup put it (an upgrade keeps the folder of the first install, e.g. Programs\BFI Search)
+$entry = Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*" -ErrorAction SilentlyContinue |
+    Where-Object { $_.DisplayName -like "Searchlight*" } | Select-Object -First 1
+$exe = Join-Path $entry.InstallLocation "Searchlight.App.exe"
 Write-Host "==> Installed Searchlight $((Get-Item $exe).VersionInfo.ProductVersion)" -ForegroundColor Green
 Write-Host "    Executable: $exe"

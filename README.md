@@ -14,6 +14,9 @@ movable preview window, without launching another program.
 - **Fast search over many locations.** Add any mix of local folders and network shares (`\\server\share`). Each
   one is indexed locally in SQLite FTS5, so search results come back in well under 100 ms even with hundreds of
   thousands of files. Changes are picked up live, with a background reconcile every 30 minutes.
+  System and app folders are skipped, even when a location is a whole drive: Windows, Program Files, ProgramData,
+  each profile's AppData and tool caches, and `node_modules`, `.git` and `__pycache__` anywhere. The folders
+  themselves still show up in results. To search inside one of them, add it as its own location.
 - **A launcher that stays out of the way.** <kbd>Ctrl</kbd>+<kbd>Space</kbd> opens a Windows 11 style launcher,
   or a right-hand drawer if you prefer. It is keyboard-first: arrows to move, <kbd>Enter</kbd> to open,
   <kbd>Ctrl</kbd>+<kbd>Enter</kbd> to open the folder. It lives in the tray.

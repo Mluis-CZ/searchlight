@@ -321,8 +321,9 @@ public sealed class FileScanner : IFileScanner
 
         protected override bool ShouldRecurseIntoEntry(ref FileSystemEntry entry)
         {
-            // Recurse into all subdirectories (including folders marked System due to desktop.ini or DFS links)
-            return entry.IsDirectory;
+            // Recurse into all subdirectories (including folders marked System due to desktop.ini or DFS links),
+            // except system/app-data/cache folders below the location — see SystemFolderRules.
+            return entry.IsDirectory && !SystemFolderRules.IsSkippedDirectory(entry.ToFullPath(), _root.Path);
         }
 
         protected override bool ContinueOnError(int error)

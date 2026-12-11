@@ -21,7 +21,7 @@
     <Nullable>enable</Nullable>
     <!-- Single source of truth for the release version: the installer reads ProductVersion
          from the built exe, and the in-app update check compares against it. -->
-    <Version>0.2.0</Version>
+    <Version>0.2.1</Version>
     <!-- Complete file metadata: unsigned exes without publisher info score worse with AV heuristics -->
     <Company>Maykol Alberto Luis Nunez</Company>
     <Authors>Maykol Alberto Luis Nunez</Authors>

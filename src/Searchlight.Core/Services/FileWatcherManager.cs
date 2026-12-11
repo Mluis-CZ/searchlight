@@ -127,10 +127,11 @@ public sealed class FileWatcherManager : IFileWatcherManager
                              | NotifyFilters.Size
             };
 
-            watcher.Created += (_, e) => EmitChange(root.Id, FileChangeKind.Created, e.FullPath);
-            watcher.Changed += (_, e) => EmitChange(root.Id, FileChangeKind.Changed, e.FullPath);
-            watcher.Deleted += (_, e) => EmitChange(root.Id, FileChangeKind.Deleted, e.FullPath);
-            watcher.Renamed += (_, e) => EmitChange(root.Id, FileChangeKind.Renamed, e.FullPath, e.OldFullPath);
+            var rootPath = root.Path;
+            watcher.Created += (_, e) => EmitChange(root.Id, rootPath, FileChangeKind.Created, e.FullPath);
+            watcher.Changed += (_, e) => EmitChange(root.Id, rootPath, FileChangeKind.Changed, e.FullPath);
+            watcher.Deleted += (_, e) => EmitChange(root.Id, rootPath, FileChangeKind.Deleted, e.FullPath);
+            watcher.Renamed += (_, e) => EmitChange(root.Id, rootPath, FileChangeKind.Renamed, e.FullPath, e.OldFullPath);
             watcher.Error += (_, e) => OnWatcherError(root, e.GetException());
 
             watcher.EnableRaisingEvents = true;
@@ -195,10 +196,21 @@ public sealed class FileWatcherManager : IFileWatcherManager
         }
     }
 
-    private void EmitChange(long rootId, FileChangeKind kind, string fullPath, string? oldFullPath = null)
+    private void EmitChange(long rootId, string rootPath, FileChangeKind kind, string fullPath, string? oldFullPath = null)
     {
         if (string.IsNullOrWhiteSpace(fullPath))
         {
+            return;
+        }
+
+        // Churn inside skipped folders (temp files, caches, our own database) never reaches the index.
+        if (SystemFolderRules.IsInsideSkippedFolder(fullPath, rootPath))
+        {
+            if (kind == FileChangeKind.Renamed && !string.IsNullOrWhiteSpace(oldFullPath)
+                && !SystemFolderRules.IsInsideSkippedFolder(oldFullPath, rootPath))
+            {
+                EmitChange(rootId, rootPath, FileChangeKind.Deleted, oldFullPath); // moved out of sight
+            }
             return;
         }
 

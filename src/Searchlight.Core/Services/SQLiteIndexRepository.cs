@@ -17,9 +17,23 @@ public sealed class SQLiteIndexRepository : ISQLiteIndexRepository
     /// <summary>Page cache per write connection, in KB (SQLite cache_size = -N).</summary>
     public int WriteCacheSizeKb { get; init; } = 65536;
 
+    // No index on Name: exact/prefix name probes use NameLower, name sorting is NOCASE (a BINARY
+    // index can't serve it) — it only cost ~40 bytes a row.
     private const string FileIndexSecondaryIndexesDdl = """
-        CREATE INDEX IF NOT EXISTS IX_FileIndex_Name ON FileIndex(Name);
         CREATE INDEX IF NOT EXISTS IX_FileIndex_ModifiedUtc ON FileIndex(ModifiedUtc);
+        """;
+
+    // FullPath is not a column of the FTS index: its words are exactly the words of ParentPath + Name,
+    // so it only duplicated them (about a third of the FTS size).
+    private const string FileIndexFtsDdl = """
+        CREATE VIRTUAL TABLE IF NOT EXISTS FileIndexFts USING fts5(
+            Name,
+            ParentPath,
+            Extension,
+            content='FileIndex',
+            content_rowid='Id',
+            tokenize='unicode61 remove_diacritics 2'
+        );
         """;
 
     // Created by the NameLower migration, not the base schema — kept separate so
@@ -31,21 +45,27 @@ public sealed class SQLiteIndexRepository : ISQLiteIndexRepository
 
     private const string FileIndexTriggersDdl = """
         CREATE TRIGGER IF NOT EXISTS TR_FileIndex_AI AFTER INSERT ON FileIndex BEGIN
-            INSERT INTO FileIndexFts(rowid, Name, ParentPath, FullPath, Extension)
-            VALUES (new.Id, new.Name, COALESCE(new.ParentPath, ''), new.FullPath, COALESCE(new.Extension, ''));
+            INSERT INTO FileIndexFts(rowid, Name, ParentPath, Extension)
+            VALUES (new.Id, new.Name, COALESCE(new.ParentPath, ''), COALESCE(new.Extension, ''));
         END;
 
         CREATE TRIGGER IF NOT EXISTS TR_FileIndex_AD AFTER DELETE ON FileIndex BEGIN
-            INSERT INTO FileIndexFts(FileIndexFts, rowid, Name, ParentPath, FullPath, Extension)
-            VALUES ('delete', old.Id, old.Name, COALESCE(old.ParentPath, ''), old.FullPath, COALESCE(old.Extension, ''));
+            INSERT INTO FileIndexFts(FileIndexFts, rowid, Name, ParentPath, Extension)
+            VALUES ('delete', old.Id, old.Name, COALESCE(old.ParentPath, ''), COALESCE(old.Extension, ''));
         END;
 
-        CREATE TRIGGER IF NOT EXISTS TR_FileIndex_AU AFTER UPDATE OF Name, ParentPath, FullPath, Extension ON FileIndex BEGIN
-            INSERT INTO FileIndexFts(FileIndexFts, rowid, Name, ParentPath, FullPath, Extension)
-            VALUES ('delete', old.Id, old.Name, COALESCE(old.ParentPath, ''), old.FullPath, COALESCE(old.Extension, ''));
-            INSERT INTO FileIndexFts(rowid, Name, ParentPath, FullPath, Extension)
-            VALUES (new.Id, new.Name, COALESCE(new.ParentPath, ''), new.FullPath, COALESCE(new.Extension, ''));
+        CREATE TRIGGER IF NOT EXISTS TR_FileIndex_AU AFTER UPDATE OF Name, ParentPath, Extension ON FileIndex BEGIN
+            INSERT INTO FileIndexFts(FileIndexFts, rowid, Name, ParentPath, Extension)
+            VALUES ('delete', old.Id, old.Name, COALESCE(old.ParentPath, ''), COALESCE(old.Extension, ''));
+            INSERT INTO FileIndexFts(rowid, Name, ParentPath, Extension)
+            VALUES (new.Id, new.Name, COALESCE(new.ParentPath, ''), COALESCE(new.Extension, ''));
         END;
+        """;
+
+    private const string DropFileIndexTriggersDdl = """
+        DROP TRIGGER IF EXISTS TR_FileIndex_AI;
+        DROP TRIGGER IF EXISTS TR_FileIndex_AD;
+        DROP TRIGGER IF EXISTS TR_FileIndex_AU;
         """;
 
     public SQLiteIndexRepository(string? databasePath = null, ILogger<SQLiteIndexRepository>? logger = null)
@@ -91,7 +111,226 @@ public sealed class SQLiteIndexRepository : ISQLiteIndexRepository
     public async Task InitializeAsync(CancellationToken cancellationToken = default)
     {
         _logger.LogInformation("Initializing local SQLite database at {DatabasePath}", DatabasePath);
+        try
+        {
+            await InitializeSchemaAsync(salvagedRoots: null, cancellationToken).ConfigureAwait(false);
+        }
+        catch (SqliteException ex) when (IsCorruption(ex))
+        {
+            await RecoverFromCorruptionAsync(ex, cancellationToken).ConfigureAwait(false);
+        }
+        await BackupRootsAsync(cancellationToken).ConfigureAwait(false);
+    }
 
+    /// <summary>
+    /// The locations live in the index database; a copy next to it lets a new index keep them
+    /// when the database is damaged beyond reading.
+    /// </summary>
+    private string RootsBackupPath => Path.Combine(Path.GetDirectoryName(DatabasePath) ?? ".", "locations-backup.json");
+
+    private async Task BackupRootsAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            var rows = new List<Dictionary<string, object?>>();
+            await using (var connection = await OpenConnectionAsync(cancellationToken).ConfigureAwait(false))
+            await using (var cmd = connection.CreateCommand())
+            {
+                cmd.CommandText = "SELECT * FROM SearchRoot;";
+                await using var reader = await cmd.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+                while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+                {
+                    var row = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
+                    for (int i = 0; i < reader.FieldCount; i++)
+                    {
+                        row[reader.GetName(i)] = reader.IsDBNull(i) ? null : reader.GetValue(i);
+                    }
+                    rows.Add(row);
+                }
+            }
+
+            var temp = RootsBackupPath + ".tmp";
+            // Written by hand: no reflection-based serialization (works trimmed/AOT too)
+            await using (var stream = File.Create(temp))
+            await using (var json = new System.Text.Json.Utf8JsonWriter(stream))
+            {
+                json.WriteStartArray();
+                foreach (var row in rows)
+                {
+                    json.WriteStartObject();
+                    foreach (var (key, value) in row)
+                    {
+                        switch (value)
+                        {
+                            case long n: json.WriteNumber(key, n); break;
+                            case double d: json.WriteNumber(key, d); break;
+                            case string text: json.WriteString(key, text); break;
+                            default: json.WriteNull(key); break;
+                        }
+                    }
+                    json.WriteEndObject();
+                }
+                json.WriteEndArray();
+            }
+            File.Move(temp, RootsBackupPath, overwrite: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SqliteException)
+        {
+            _logger.LogWarning(ex, "Could not save the locations backup");
+        }
+    }
+
+    private List<Dictionary<string, object?>> ReadRootsBackup()
+    {
+        var roots = new List<Dictionary<string, object?>>();
+        try
+        {
+            if (!File.Exists(RootsBackupPath))
+            {
+                return roots;
+            }
+            using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(RootsBackupPath));
+            foreach (var item in doc.RootElement.EnumerateArray())
+            {
+                var row = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
+                foreach (var prop in item.EnumerateObject())
+                {
+                    row[prop.Name] = prop.Value.ValueKind switch
+                    {
+                        System.Text.Json.JsonValueKind.Number => prop.Value.GetInt64(),
+                        System.Text.Json.JsonValueKind.String => prop.Value.GetString(),
+                        _ => null
+                    };
+                }
+                roots.Add(row);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidOperationException or FormatException)
+        {
+            _logger.LogWarning(ex, "Could not read the locations backup");
+            roots.Clear();
+        }
+        return roots;
+    }
+
+    private static bool IsCorruption(SqliteException ex) => ex.SqliteErrorCode is 11 or 26; // SQLITE_CORRUPT, SQLITE_NOTADB
+
+    /// <summary>
+    /// The index is disposable, but a damaged file must never stop the app from starting.
+    /// Step 1: a torn write-ahead log is the usual cause (crash, full disk) — set it aside and
+    /// keep the last checkpointed state if it passes quick_check. Step 2: start a new index,
+    /// keeping the user's locations (they live only in this database) so they rescan.
+    /// </summary>
+    internal async Task RecoverFromCorruptionAsync(SqliteException original, CancellationToken cancellationToken)
+    {
+        _logger.LogError(original, "Index database is damaged; recovering");
+        SqliteConnection.ClearAllPools();
+        var asideDir = Path.Combine(Path.GetDirectoryName(DatabasePath) ?? ".", "damaged-index");
+        Directory.CreateDirectory(asideDir);
+        foreach (var suffix in new[] { "-wal", "-shm" })
+        {
+            var file = DatabasePath + suffix;
+            if (File.Exists(file))
+            {
+                File.Move(file, Path.Combine(asideDir, Path.GetFileName(file)), overwrite: true);
+            }
+        }
+
+        try
+        {
+            if (await QuickCheckAsync(cancellationToken).ConfigureAwait(false))
+            {
+                await InitializeSchemaAsync(salvagedRoots: null, cancellationToken).ConfigureAwait(false);
+                _logger.LogWarning("Recovered the index from its last checkpoint (recent changes are re-read by the next sync)");
+                return;
+            }
+        }
+        catch (SqliteException ex) when (IsCorruption(ex))
+        {
+            _logger.LogWarning(ex, "Index still damaged without its write-ahead log");
+        }
+
+        var roots = TrySalvageRoots();
+        if (roots.Count == 0)
+        {
+            roots = ReadRootsBackup();
+        }
+        SqliteConnection.ClearAllPools();
+        File.Delete(DatabasePath); // disposable; a damaged copy would only waste disk space
+        await InitializeSchemaAsync(roots, cancellationToken).ConfigureAwait(false);
+        _logger.LogWarning("Started a new index; kept {Count} location(s), which will be scanned again", roots.Count);
+    }
+
+    private async Task<bool> QuickCheckAsync(CancellationToken cancellationToken)
+    {
+        await using var connection = await OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var cmd = connection.CreateCommand();
+        cmd.CommandText = "PRAGMA quick_check(1);";
+        return string.Equals(Convert.ToString(await cmd.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false), CultureInfo.InvariantCulture), "ok", StringComparison.Ordinal);
+    }
+
+    private List<Dictionary<string, object?>> TrySalvageRoots()
+    {
+        var roots = new List<Dictionary<string, object?>>();
+        try
+        {
+            using var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = DatabasePath, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString());
+            connection.Open();
+            using var cmd = connection.CreateCommand();
+            cmd.CommandText = "SELECT * FROM SearchRoot;";
+            using var reader = cmd.ExecuteReader();
+            while (reader.Read())
+            {
+                var row = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
+                for (int i = 0; i < reader.FieldCount; i++)
+                {
+                    row[reader.GetName(i)] = reader.IsDBNull(i) ? null : reader.GetValue(i);
+                }
+                roots.Add(row);
+            }
+        }
+        catch (Exception ex) when (ex is SqliteException or InvalidOperationException)
+        {
+            _logger.LogWarning(ex, "Could not read the locations from the damaged index");
+            roots.Clear();
+        }
+
+        return roots;
+    }
+
+    private static async Task RestoreSalvagedRootsAsync(SqliteConnection connection, List<Dictionary<string, object?>> roots, CancellationToken cancellationToken)
+    {
+        var columns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        await using (var infoCmd = connection.CreateCommand())
+        {
+            infoCmd.CommandText = "PRAGMA table_info(SearchRoot);";
+            await using var reader = await infoCmd.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                columns.Add(reader.GetString(1));
+            }
+        }
+
+        foreach (var row in roots)
+        {
+            // Scan state is meaningless in a new index: each location is scanned again.
+            row["LastScanUtc"] = null;
+            row["LastSuccessfulSyncUtc"] = null;
+            row["Status"] = "Ready";
+            row["ErrorMessage"] = null;
+            var keys = row.Keys.Where(columns.Contains).ToList();
+            await using var cmd = connection.CreateCommand();
+            cmd.CommandText = $"INSERT OR IGNORE INTO SearchRoot ({string.Join(", ", keys)}) VALUES ({string.Join(", ", keys.Select((_, i) => "$p" + i))});";
+            for (int i = 0; i < keys.Count; i++)
+            {
+                cmd.Parameters.AddWithValue("$p" + i, row[keys[i]] ?? DBNull.Value);
+            }
+            await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private async Task InitializeSchemaAsync(List<Dictionary<string, object?>>? salvagedRoots, CancellationToken cancellationToken)
+    {
         await using var connection = await OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var cmd = connection.CreateCommand();
         cmd.CommandText = """
@@ -125,19 +364,16 @@ public sealed class SQLiteIndexRepository : ISQLiteIndexRepository
             );
 
             CREATE INDEX IF NOT EXISTS IX_FileIndex_RootId ON FileIndex(RootId);
-            """ + FileIndexSecondaryIndexesDdl + """
-
-            CREATE VIRTUAL TABLE IF NOT EXISTS FileIndexFts USING fts5(
-                Name,
-                ParentPath,
-                FullPath,
-                Extension,
-                content='FileIndex',
-                content_rowid='Id',
-                tokenize='unicode61 remove_diacritics 2'
-            );
-            """ + FileIndexTriggersDdl;
+            """ + FileIndexSecondaryIndexesDdl;
         await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+
+        // Before any trigger is (re)created: an index from 0.2.0 or older has the old FTS layout.
+        await EnsureCompactIndexAsync(connection, cancellationToken).ConfigureAwait(false);
+        await using (var ftsCmd = connection.CreateCommand())
+        {
+            ftsCmd.CommandText = FileIndexFtsDdl + FileIndexTriggersDdl;
+            await ftsCmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
 
         // Recover transient statuses left behind if the app was closed mid-sync —
         // persisted 'Syncing'/'Scanning' would otherwise stick in the UI forever.
@@ -152,7 +388,203 @@ public sealed class SQLiteIndexRepository : ISQLiteIndexRepository
         await EnsureSearchRootColumnsAsync(connection, cancellationToken).ConfigureAwait(false);
         await EnsureNameLowerMigrationAsync(connection, cancellationToken).ConfigureAwait(false);
         await EnsureContentSchemaAsync(connection, cancellationToken).ConfigureAwait(false);
+        if (salvagedRoots is { Count: > 0 })
+        {
+            await RestoreSalvagedRootsAsync(connection, salvagedRoots, cancellationToken).ConfigureAwait(false);
+        }
         await EnsureDefaultRootsSeededAsync(connection, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// One-time upgrade of an index made by 0.2.0 or older (FTS still has the FullPath column):
+    /// drops the unused Name index, removes rows inside folders that are no longer indexed
+    /// (system, app data, caches — see <see cref="SystemFolderRules"/>) in one bulk pass instead of
+    /// a slow row-by-row sync delete, rebuilds the FTS index without FullPath, then compacts the file
+    /// when the disk has room. Search results are unchanged apart from the skipped folders.
+    /// </summary>
+    private async Task EnsureCompactIndexAsync(SqliteConnection connection, CancellationToken cancellationToken)
+    {
+        bool oldLayout = false;
+        await using (var infoCmd = connection.CreateCommand())
+        {
+            infoCmd.CommandText = "SELECT 1 FROM pragma_table_info('FileIndexFts') WHERE name = 'FullPath';";
+            oldLayout = await infoCmd.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not null;
+        }
+        if (!oldLayout)
+        {
+            return;
+        }
+
+        bool hasNameLower;
+        await using (var colCmd = connection.CreateCommand())
+        {
+            colCmd.CommandText = "SELECT 1 FROM pragma_table_info('FileIndex') WHERE name = 'NameLower';";
+            hasNameLower = await colCmd.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not null;
+        }
+
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        _logger.LogInformation("Upgrading the index to the compact layout");
+        await using (var dropCmd = connection.CreateCommand())
+        {
+            // Secondary indexes go too (recreated below): a big purge is far cheaper without them.
+            dropCmd.CommandText = DropFileIndexTriggersDdl + """
+                DROP TABLE IF EXISTS FileIndexFts;
+                DROP INDEX IF EXISTS IX_FileIndex_Name;
+                DROP INDEX IF EXISTS IX_FileIndex_ModifiedUtc;
+                DROP INDEX IF EXISTS IX_FileIndex_NameLower;
+                DROP INDEX IF EXISTS IX_FileIndex_Duplicates;
+                """;
+            await dropCmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        var purged = await PurgeSkippedFoldersAsync(connection, cancellationToken).ConfigureAwait(false);
+        var purgeMs = sw.ElapsedMilliseconds;
+
+        await using (var ftsCmd = connection.CreateCommand())
+        {
+            ftsCmd.CommandText = "DROP TABLE IF EXISTS FileIndexFts;" + FileIndexFtsDdl
+                + "INSERT INTO FileIndexFts(FileIndexFts) VALUES('rebuild');" + FileIndexTriggersDdl
+                + FileIndexSecondaryIndexesDdl + (hasNameLower ? FileIndexNameLowerIndexDdl : string.Empty);
+            await ftsCmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+        var ftsMs = sw.ElapsedMilliseconds - purgeMs;
+
+        var before = new FileInfo(DatabasePath).Length;
+        await using (var ckCmd = connection.CreateCommand())
+        {
+            ckCmd.CommandText = "PRAGMA wal_checkpoint(TRUNCATE);";
+            await ckCmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+        if (HasRoomToCompact(before))
+        {
+            await using var vacuumCmd = connection.CreateCommand();
+            vacuumCmd.CommandText = "VACUUM;";
+            vacuumCmd.CommandTimeout = 0;
+            await vacuumCmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        _logger.LogInformation(
+            "Index upgraded in {Ms} ms (purge {PurgeMs} ms, FTS {FtsMs} ms): removed {Purged} items in skipped folders, {BeforeMb:0} MB -> {AfterMb:0} MB",
+            sw.ElapsedMilliseconds, purgeMs, ftsMs, purged, before / 1048576.0, new FileInfo(DatabasePath).Length / 1048576.0);
+    }
+
+    /// <summary>VACUUM writes a full copy of the database: only when that leaves a safe margin of free space.</summary>
+    private bool HasRoomToCompact(long databaseBytes)
+    {
+        try
+        {
+            var drive = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(DatabasePath))!);
+            return drive.AvailableFreeSpace > databaseBytes * 2 + (2L << 30);
+        }
+        catch (Exception ex) when (ex is IOException or ArgumentException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Deletes indexed rows (and extracted text) inside folders the scanner now skips. Call with the
+    /// FileIndex triggers dropped and rebuild the FTS index afterwards.
+    /// </summary>
+    private static async Task<int> PurgeSkippedFoldersAsync(SqliteConnection connection, CancellationToken cancellationToken)
+    {
+        var rootPaths = new Dictionary<long, string>();
+        await using (var rootCmd = connection.CreateCommand())
+        {
+            rootCmd.CommandText = "SELECT Id, Path FROM SearchRoot;";
+            await using var reader = await rootCmd.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                rootPaths[reader.GetInt64(0)] = reader.GetString(1);
+            }
+        }
+
+        var keep = new List<long>();
+        int purged = 0;
+        var skippedByFolder = new Dictionary<(long, string), bool>();
+        await using (var rowCmd = connection.CreateCommand())
+        {
+            rowCmd.CommandText = "SELECT Id, RootId, ParentPath, FullPath FROM FileIndex;";
+            await using var reader = await rowCmd.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                var rootId = reader.GetInt64(1);
+                var skipped = false;
+                if (rootPaths.TryGetValue(rootId, out var rootPath))
+                {
+                    // Files share folders: decide once per folder
+                    var folder = reader.IsDBNull(2) ? string.Empty : reader.GetString(2);
+                    if (!skippedByFolder.TryGetValue((rootId, folder), out skipped))
+                    {
+                        skipped = SystemFolderRules.IsInsideSkippedFolder(reader.GetString(3), rootPath);
+                        skippedByFolder[(rootId, folder)] = skipped;
+                    }
+                }
+
+                if (skipped)
+                {
+                    purged++;
+                }
+                else
+                {
+                    keep.Add(reader.GetInt64(0));
+                }
+            }
+        }
+
+        if (purged == 0)
+        {
+            return 0;
+        }
+
+        // Most of an old whole-profile index can be app data: copying the rows that stay into a fresh
+        // table is several times faster than a million single-row deletes through every index.
+        await using var tx = (SqliteTransaction)await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        await using (var tableCmd = connection.CreateCommand())
+        {
+            tableCmd.Transaction = tx;
+            tableCmd.CommandText = "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'FileIndex';";
+            var createSql = (string)(await tableCmd.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
+            createSql = System.Text.RegularExpressions.Regex.Replace(
+                createSql, @"^CREATE TABLE\s+(IF NOT EXISTS\s+)?""?FileIndex""?", "CREATE TABLE FileIndex_compact",
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+            tableCmd.CommandText = "CREATE TEMP TABLE KeepIds (Id INTEGER PRIMARY KEY);";
+            await tableCmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            tableCmd.CommandText = "INSERT INTO KeepIds (Id) VALUES ($id);";
+            var pId = tableCmd.Parameters.Add("$id", SqliteType.Integer);
+            foreach (var id in keep)
+            {
+                pId.Value = id;
+                await tableCmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            }
+            tableCmd.Parameters.Clear();
+
+            tableCmd.CommandText = createSql + """
+                ;
+                INSERT INTO FileIndex_compact SELECT * FROM FileIndex WHERE Id IN (SELECT Id FROM temp.KeepIds);
+                DROP TABLE FileIndex;
+                ALTER TABLE FileIndex_compact RENAME TO FileIndex;
+                CREATE INDEX IF NOT EXISTS IX_FileIndex_RootId ON FileIndex(RootId);
+                DROP TABLE temp.KeepIds;
+                """;
+            await tableCmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        // Extracted text of files that left the index (its own FTS is kept in sync by TR_FileContent_AD)
+        await using (var contentCmd = connection.CreateCommand())
+        {
+            contentCmd.Transaction = tx;
+            contentCmd.CommandText = "SELECT 1 FROM sqlite_master WHERE name = 'FileContent';";
+            if (await contentCmd.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not null)
+            {
+                contentCmd.CommandText = "DELETE FROM FileContent WHERE FullPath NOT IN (SELECT FullPath FROM FileIndex);";
+                await contentCmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return purged;
     }
 
     /// <summary>
@@ -215,10 +647,11 @@ public sealed class SQLiteIndexRepository : ISQLiteIndexRepository
 
         // Phase 4: fixed bm25 weights for the FTS5 'rank' fast path —
         // ORDER BY rank then streams top-N without a SQL bm25() call per row.
-        // Column order: Name=10, ParentPath=3, FullPath=1, Extension=4.
+        // Column order: Name=11, ParentPath=4, Extension=4 (the old FullPath column's weight of 1 folded
+        // into Name and ParentPath, whose words it repeated: keeps the previous ordering).
         await using (var rankCmd = connection.CreateCommand())
         {
-            rankCmd.CommandText = "INSERT INTO FileIndexFts(FileIndexFts, rank) VALUES('rank', 'bm25(10,3,1,4)');";
+            rankCmd.CommandText = "INSERT INTO FileIndexFts(FileIndexFts, rank) VALUES('rank', 'bm25(11,4,4)');";
             await rankCmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
     }
@@ -438,6 +871,7 @@ public sealed class SQLiteIndexRepository : ISQLiteIndexRepository
         cmd.Parameters.AddWithValue("$value", indexContent ? 1 : 0);
         cmd.Parameters.AddWithValue("$id", rootId);
         await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        await BackupRootsAsync(cancellationToken).ConfigureAwait(false);
     }
 
     private static async Task EnsureDefaultRootsSeededAsync(SqliteConnection connection, CancellationToken cancellationToken)
@@ -580,6 +1014,7 @@ public sealed class SQLiteIndexRepository : ISQLiteIndexRepository
 
         var id = Convert.ToInt64(await cmd.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false), CultureInfo.InvariantCulture);
         root.Id = id;
+        await BackupRootsAsync(cancellationToken).ConfigureAwait(false);
         return root;
     }
 
@@ -643,6 +1078,7 @@ public sealed class SQLiteIndexRepository : ISQLiteIndexRepository
         }
 
         await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
+        await BackupRootsAsync(cancellationToken).ConfigureAwait(false);
     }
 
     public async Task SetRootEnabledAsync(long rootId, bool enabled, CancellationToken cancellationToken = default)
@@ -654,6 +1090,7 @@ public sealed class SQLiteIndexRepository : ISQLiteIndexRepository
         cmd.Parameters.AddWithValue("$enabled", enabled ? 1 : 0);
         cmd.Parameters.AddWithValue("$id", rootId);
         await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        await BackupRootsAsync(cancellationToken).ConfigureAwait(false);
     }
 
     public async Task UpdateRootStatusAsync(
@@ -712,6 +1149,7 @@ public sealed class SQLiteIndexRepository : ISQLiteIndexRepository
         }
 
         await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
+        await BackupRootsAsync(cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<Dictionary<string, IndexedFileMetadata>> GetRootMetadataMapAsync(
@@ -887,7 +1325,6 @@ public sealed class SQLiteIndexRepository : ISQLiteIndexRepository
             DROP TRIGGER IF EXISTS TR_FileIndex_AI;
             DROP TRIGGER IF EXISTS TR_FileIndex_AD;
             DROP TRIGGER IF EXISTS TR_FileIndex_AU;
-            DROP INDEX IF EXISTS IX_FileIndex_Name;
             DROP INDEX IF EXISTS IX_FileIndex_ModifiedUtc;
             DROP INDEX IF EXISTS IX_FileIndex_NameLower;
             DROP INDEX IF EXISTS IX_FileIndex_Duplicates;
