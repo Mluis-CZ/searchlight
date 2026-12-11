@@ -6,6 +6,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); c
 body { display: flex; flex-direction: column; }
 #toolbar { display: flex; gap: 4px; padding: 6px 8px; border-bottom: 1px solid var(--border); background: var(--panel); min-height: 41px; align-items: center; }
 #toolbar:empty { display: none; }
+:root[data-compact] #toolbar, :root[data-compact] #note { display: none !important; }
 #toolbar button { background: var(--btn); color: var(--fg); border: 1px solid var(--border); border-radius: 4px; padding: 4px 12px; font: inherit; cursor: pointer; }
 #toolbar button:hover { background: var(--btn-hover); }
 #toolbar button[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }

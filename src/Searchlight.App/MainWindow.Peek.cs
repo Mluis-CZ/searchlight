@@ -13,7 +13,8 @@ using Microsoft.UI.Xaml.Media;
 namespace Searchlight.App;
 
 /// <summary>
-/// Quick 3D peek: small STL / GLB models drawn by a native composition scene (no browser).
+/// Quick peek: small 3D models (STL, GLB, glTF, OBJ, PLY, 3MF) drawn by a native composition scene
+/// (no browser), photos, SVG, a video frame and the first page of PDFs.
 /// A flyout from the result row (eye button or Space) for a one-off look; its pin docks it as a
 /// left side panel that follows the selection. Files are read only on a background thread, and
 /// only when they are small enough (size comes from the index, before the file is opened).
@@ -150,6 +151,10 @@ public sealed partial class MainWindow
         }
         _isPeekPinned = pinned;
         ClearSurface(FlyoutSurface);
+        if (!pinned)
+        {
+            _panelModel?.Hide();
+        }
         SetToggleLook(TogglePeekPanelButton, pinned);
         ToolTipService.SetToolTip(TogglePeekPanelButton, Loc.T(pinned ? "Close the preview panel (Ctrl + Shift + B)" : "Open the preview panel (Ctrl + Shift + B)"));
         _peekPanelStoryboard?.Stop();
@@ -461,6 +466,7 @@ public sealed partial class MainWindow
         _peekCts?.Cancel();
         _peekShown = result;
         _peekResult = null;
+        _panelModel?.Hide();
         ClearSurface(PanelSurface);
         PeekPanelProgress.IsActive = false;
         PeekPanelMessage.Text = string.Empty;
@@ -489,8 +495,56 @@ public sealed partial class MainWindow
         {
             LoadPeek(result, PanelSurface, allowNetwork, AddPeekFacts);
         }
+        else if (PanelModelViewer.CanShow(result.Extension, result.Size))
+        {
+            ShowStepInPanel(result, allowNetwork);
+        }
         else
         {
+            ShowPeekIcon(result); // bigger STEP/IGES: the thumbnail or icon only
+        }
+    }
+
+    private PanelModelViewer? _panelModel;
+
+    /// <summary>STEP/IGES up to 20 MB, through the viewer's CAD kernel; the icon while it loads or when it can't.</summary>
+    private async void ShowStepInPanel(SearchResult result, bool allowNetwork)
+    {
+        bool isNetwork = result.FullPath.StartsWith(@"\\", StringComparison.Ordinal);
+        if (isNetwork && !allowNetwork && string.Equals(_settingsService.Current.ThumbnailMode, "CacheOnlyUnc", StringComparison.OrdinalIgnoreCase))
+        {
+            ShowPeekIcon(result);
+            PeekPanelMessage.Text = Loc.T("Network file: press Space or the eye button to load it");
+            return;
+        }
+        var shown = _peekShown;
+        var cts = new CancellationTokenSource();
+        _peekCts = cts;
+        PeekPanelView.Visibility = Visibility.Collapsed;
+        PeekPanelProgress.IsActive = true;
+        _panelModel ??= new PanelModelViewer(PeekPanelCard, () => PeekPanelCard.ActualTheme == ElementTheme.Light ? "light" : "dark");
+        string? error;
+        try
+        {
+            error = await _panelModel.ShowAsync(result.FullPath, result.Name, result.Size, cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (TimeoutException)
+        {
+            error = "timeout";
+        }
+        if (!ReferenceEquals(shown, _peekShown) || cts.IsCancellationRequested)
+        {
+            return;
+        }
+        PeekPanelProgress.IsActive = false;
+        if (error is not null)
+        {
+            App.Log.Write(Microsoft.Extensions.Logging.LogLevel.Information, "Peek", $"Panel STEP view failed for {result.FullPath}: {error}");
+            _panelModel.Hide();
             ShowPeekIcon(result);
         }
     }
@@ -583,6 +637,17 @@ public sealed partial class MainWindow
         ClearSurface(PanelSurface);
         PeekPanelView.Visibility = Visibility.Collapsed;
         var shown = _peekShown;
+        // The picture saved in a DWG or SolidWorks file fills the panel (the list and gallery keep the CAD icon)
+        var drawing = await ShellThumbnailService.TryLoadSavedPictureAsync(result.FullPath, result.Extension, result.IsDirectory, 640, default);
+        if (drawing is not null)
+        {
+            if (ReferenceEquals(shown, _peekShown) && _peekResult is null)
+            {
+                PeekPanelImage.Source = drawing;
+                PeekPanelImage.Visibility = Visibility.Visible;
+            }
+            return;
+        }
         var icon = ShellThumbnailService.TryGetCachedIcon(result.FullPath, result.Extension, result.IsDirectory, 96)
             ?? await ShellThumbnailService.ResolveIconAsync(result.FullPath, result.Extension, result.IsDirectory, 96);
         if (!ReferenceEquals(shown, _peekShown) || _peekResult is not null)
@@ -669,7 +734,7 @@ public sealed partial class MainWindow
             {
                 Text = label,
                 FontSize = 12,
-                Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"]
+                Foreground = ThemeBrushes.TextSecondary(PeekPanelDetails)
             };
             var text = new TextBlock
             {
@@ -745,7 +810,7 @@ public sealed partial class MainWindow
     private static void SetToggleLook(Button button, bool open)
     {
         button.Background = open
-            ? (Brush)Application.Current.Resources["SubtleFillColorSecondaryBrush"]
+            ? ThemeBrushes.SubtleSecondary(button)
             : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
     }
 
@@ -861,6 +926,9 @@ public sealed partial class MainWindow
                 PeekKind.Model => MeshContent(await ReadMeshAsync(result, cts.Token)),
                 PeekKind.Image => await DecodePhotoAsync(result.FullPath, cts.Token),
                 PeekKind.Pdf => await RenderPdfFirstPageAsync(result.FullPath, cts.Token),
+                PeekKind.Svg => new PeekContent(await DecodeSvgAsync(result.FullPath, cts.Token), []),
+                PeekKind.Dxf => new PeekContent(await DrawDxfAsync(result.FullPath, cts.Token), []),
+                PeekKind.Video => await VideoFrameAsync(result.FullPath, cts.Token),
                 _ => throw new MeshNotSupportedException("Not a type the quick peek shows")
             };
             if (cts.IsCancellationRequested)
@@ -873,6 +941,11 @@ public sealed partial class MainWindow
         }
         catch (OperationCanceledException)
         {
+            if (!cts.IsCancellationRequested)
+            {
+                // timed out (not replaced by another selection)
+                surface.Message.Text = Loc.T("The file could not be read.") + "\n" + Loc.T("Full preview can still open it.");
+            }
         }
         catch (MeshNotSupportedException ex)
         {
@@ -910,7 +983,7 @@ public sealed partial class MainWindow
             {
                 throw new MeshNotSupportedException("The file is too big for the quick peek");
             }
-            return MeshReader.Read(stream, ext);
+            return MeshReader.Read(stream, ext, path);
         }, ct);
     }
 
@@ -972,6 +1045,79 @@ public sealed partial class MainWindow
         var bitmap = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage();
         await bitmap.SetSourceAsync(rendered);
         return new PeekContent(bitmap, [(Loc.T("Pages"), document.PageCount.ToString(System.Globalization.CultureInfo.CurrentCulture))]);
+    }
+
+    /// <summary>SVG drawn by XAML's own renderer (no scripts, no external files).</summary>
+    private static async Task<ImageSource> DecodeSvgAsync(string path, CancellationToken ct, double width = 720)
+    {
+        var bytes = await ReadAllBytesAsync(path, PeekSupport.MaxSvgBytes, ct);
+        return await SvgFromBytesAsync(bytes, ct, width);
+    }
+
+    /// <summary>A DXF's lines, arcs and blocks turned into an SVG on a background thread.</summary>
+    private static async Task<ImageSource> DrawDxfAsync(string path, CancellationToken ct, double width = 720)
+    {
+        var svg = await Task.Run(() =>
+        {
+            using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1 << 16);
+            if (file.Length > DxfSvgConverter.MaxPeekBytes)
+            {
+                throw new MeshNotSupportedException("The file is too big for the quick peek");
+            }
+            return System.Text.Encoding.UTF8.GetBytes(DxfSvgConverter.Convert(file));
+        }, ct);
+        return await SvgFromBytesAsync(svg, ct, width);
+    }
+
+    private static async Task<ImageSource> SvgFromBytesAsync(byte[] bytes, CancellationToken ct, double width)
+    {
+        ct.ThrowIfCancellationRequested();
+        using var stream = new Windows.Storage.Streams.InMemoryRandomAccessStream();
+        await stream.WriteAsync(System.Runtime.InteropServices.WindowsRuntime.WindowsRuntimeBufferExtensions.AsBuffer(bytes));
+        stream.Seek(0);
+        var svg = new Microsoft.UI.Xaml.Media.Imaging.SvgImageSource { RasterizePixelWidth = width };
+        var status = await svg.SetSourceAsync(stream);
+        if (status != Microsoft.UI.Xaml.Media.Imaging.SvgImageSourceLoadStatus.Success)
+        {
+            throw new MeshNotSupportedException("This SVG can't be drawn here");
+        }
+        return svg;
+    }
+
+    /// <summary>A still frame Windows makes for the video (reads only what it needs), plus length and size.</summary>
+    private static async Task<PeekContent> VideoFrameAsync(string path, CancellationToken outer, uint size = 720)
+    {
+        // An odd codec or a slow share can stall the frame: never hold the panel or a gallery slot for long
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(outer);
+        timeout.CancelAfter(TimeSpan.FromSeconds(5));
+        var ct = timeout.Token;
+        var file = await Windows.Storage.StorageFile.GetFileFromPathAsync(path).AsTask(ct);
+        using var thumb = await file.GetThumbnailAsync(Windows.Storage.FileProperties.ThumbnailMode.SingleItem, size,
+            Windows.Storage.FileProperties.ThumbnailOptions.ResizeThumbnail).AsTask(ct);
+        if (thumb is null || thumb.Type != Windows.Storage.FileProperties.ThumbnailType.Image)
+        {
+            throw new MeshNotSupportedException("Windows has no picture for this video");
+        }
+        var bitmap = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage();
+        await bitmap.SetSourceAsync(thumb).AsTask(ct);
+        var facts = new List<(string, string)>();
+        try
+        {
+            var props = await file.Properties.GetVideoPropertiesAsync().AsTask(ct);
+            if (props.Duration > TimeSpan.Zero)
+            {
+                facts.Add((Loc.T("Length"), props.Duration.ToString(props.Duration.TotalHours >= 1 ? @"h\:mm\:ss" : @"m\:ss", System.Globalization.CultureInfo.InvariantCulture)));
+            }
+            if (props.Width > 0 && props.Height > 0)
+            {
+                facts.Add((Loc.T("Dimensions"), $"{props.Width} × {props.Height}"));
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // the frame is enough
+        }
+        return new PeekContent(bitmap, facts);
     }
 
     private static PeekContent MeshContent(MeshData mesh) =>

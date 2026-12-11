@@ -11,6 +11,9 @@ declare global {
   }
 }
 
+// The launcher's preview panel shows models small: no toolbar or notes there.
+if (new URLSearchParams(location.search).has('compact')) document.documentElement.dataset.compact = '1';
+
 const stage = document.getElementById('stage')!;
 const toolbar = document.getElementById('toolbar')!;
 const note = document.getElementById('note')!;

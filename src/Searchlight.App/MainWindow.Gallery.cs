@@ -193,7 +193,13 @@ public sealed partial class MainWindow
             }
             else
             {
-                var image = await DecodeImageAsync(path, PeekSupport.MaxImageBytes, CancellationToken.None, decodeWidth: 330);
+                var image = kind switch
+                {
+                    PeekKind.Svg => await DecodeSvgAsync(path, CancellationToken.None, width: 330),
+                    PeekKind.Dxf => await DrawDxfAsync(path, CancellationToken.None, width: 330),
+                    PeekKind.Video => (ImageSource)(await VideoFrameAsync(path, CancellationToken.None, size: 330)).Visual,
+                    _ => await DecodeImageAsync(path, PeekSupport.MaxImageBytes, CancellationToken.None, decodeWidth: 330)
+                };
                 if (IsStillShowing(args.ItemContainer, path))
                 {
                     ShowTilePicture(picture, icon, image);

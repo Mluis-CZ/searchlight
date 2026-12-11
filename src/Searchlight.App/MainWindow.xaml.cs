@@ -2196,7 +2196,7 @@ public sealed partial class MainWindow : Window
         {
             return;
         }
-        row.Background = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["SubtleFillColorTertiaryBrush"];
+        row.Background = ThemeBrushes.SubtleTertiary(row);
         if (row.FindName("RemoveRecentButton") is Button remove)
         {
             remove.Visibility = Visibility.Visible;

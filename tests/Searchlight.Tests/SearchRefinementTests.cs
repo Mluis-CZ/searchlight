@@ -30,7 +30,7 @@ public sealed class SearchRefinementTests : IDisposable
         };
         await index.UpsertBatchAsync(
         [
-            E("report b.pdf", 0.01, 300),   // today
+            E("report b.pdf", 0, 300),      // today (now: 0.01 days failed in the first 15 min after midnight)
             E("report a.pdf", 3, 100),      // this week
             E("report c.pdf", 40, 900),     // older than a month
         ]);

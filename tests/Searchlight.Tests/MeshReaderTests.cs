@@ -134,10 +134,12 @@ public sealed class MeshReaderTests
     [InlineData(".GLB", 5_000_000L, false, true)]
     [InlineData(".stl", 25L * 1024 * 1024, false, false)] // too big: full preview only
     [InlineData(".step", 1_000L, false, false)]
-    [InlineData(".gltf", 1_000L, false, false)]           // external buffers: not in the peek
+    [InlineData(".gltf", 1_000L, false, true)]
+    [InlineData(".obj", 1_000L, false, true)]
+    [InlineData(".3mf", 1_000L, false, true)]
     [InlineData(".stl", null, false, false)]
     [InlineData(".stl", 1_000L, true, false)]
-    public void PeekButton_ShowsOnlyForSmallStlAndGlb(string ext, long? size, bool isDir, bool expected)
+    public void PeekButton_ShowsOnlyForSmallMeshFiles(string ext, long? size, bool isDir, bool expected)
     {
         var result = new SearchResult { Name = "x" + ext, Extension = ext, Size = size, IsDirectory = isDir };
         Assert.Equal(expected, result.CanPeek3D);

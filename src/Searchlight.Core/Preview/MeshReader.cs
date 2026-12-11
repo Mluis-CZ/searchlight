@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.IO.Compression;
+using System.Xml;
 using System.Numerics;
 using System.Text;
 using System.Text.Json;
@@ -25,9 +27,9 @@ public sealed class MeshData
 public sealed class MeshNotSupportedException(string message) : Exception(message);
 
 /// <summary>
-/// Small, dependency-free readers for the quick 3D peek: STL (binary and ASCII) and GLB
-/// (embedded binary buffer only). Anything else — glTF with external files, Draco or meshopt
-/// compression, STEP — stays in the full three.js preview.
+/// Small, dependency-free readers for the quick 3D peek: STL (binary and ASCII), GLB, glTF (data
+/// URI or one .bin beside it), OBJ, PLY and 3MF. Draco or meshopt compression and STEP stay in the
+/// full three.js preview.
 /// </summary>
 public static class MeshReader
 {
@@ -38,13 +40,18 @@ public static class MeshReader
     public const int MaxTriangles = 1_500_000;
 
     public static bool IsPeekableExtension(string? extension) =>
-        (extension?.ToLowerInvariant()) is ".stl" or ".glb";
+        (extension?.ToLowerInvariant()) is ".stl" or ".glb" or ".gltf" or ".obj" or ".ply" or ".3mf";
 
     public static bool CanPeek(string? extension, long? size, bool isDirectory) =>
         !isDirectory && IsPeekableExtension(extension) && size is > 0 and <= MaxPeekBytes;
 
-    public static MeshData Read(Stream stream, string extension)
+    /// <param name="sourcePath">The file's path, so a .gltf can find the .bin next to it.</param>
+    public static MeshData Read(Stream stream, string extension, string? sourcePath = null)
     {
+        if (string.Equals(extension, ".3mf", StringComparison.OrdinalIgnoreCase))
+        {
+            return Read3mf(stream);
+        }
         using var ms = new MemoryStream();
         stream.CopyTo(ms);
         var bytes = ms.GetBuffer().AsSpan(0, (int)ms.Length);
@@ -52,6 +59,9 @@ public static class MeshReader
         {
             ".stl" => ReadStl(bytes),
             ".glb" => ReadGlb(bytes),
+            ".gltf" => ReadGltf(bytes, sourcePath is null ? null : Path.GetDirectoryName(sourcePath)),
+            ".obj" => ReadObj(bytes),
+            ".ply" => ReadPly(bytes),
             _ => throw new MeshNotSupportedException("Not a 3D format the quick peek reads")
         };
     }
@@ -169,7 +179,48 @@ public static class MeshReader
             throw new MeshNotSupportedException("Not a GLB file");
         }
 
-        using var doc = JsonDocument.Parse(json.ToArray());
+        var binBytes = bin.ToArray();
+        return ReadGltfScene(json.ToArray(), _ => binBytes);
+    }
+
+    // ---------------- glTF (JSON) ----------------
+
+    /// <summary>A .gltf: buffer 0 is a base64 data URI or one file in the same folder (never elsewhere).</summary>
+    public static MeshData ReadGltf(ReadOnlySpan<byte> data, string? folder)
+    {
+        return ReadGltfScene(data.ToArray(), root =>
+        {
+            if (!root.TryGetProperty("buffers", out var buffers) || buffers.GetArrayLength() == 0
+                || !buffers[0].TryGetProperty("uri", out var uriEl) || uriEl.GetString() is not { Length: > 0 } uri)
+            {
+                return [];
+            }
+            if (uri.StartsWith("data:", StringComparison.OrdinalIgnoreCase))
+            {
+                int comma = uri.IndexOf(',');
+                if (comma < 0 || !uri[..comma].EndsWith(";base64", StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new MeshNotSupportedException("The model keeps its data in other files");
+                }
+                return Convert.FromBase64String(uri[(comma + 1)..]);
+            }
+            var name = Uri.UnescapeDataString(uri);
+            if (folder is null || name.IndexOfAny(['/', '\\', ':']) >= 0 || name is "." or "..")
+            {
+                throw new MeshNotSupportedException("The model keeps its data in other files");
+            }
+            var file = new FileInfo(Path.Combine(folder, name));
+            if (!file.Exists || file.Length > MaxPeekBytes)
+            {
+                throw new MeshNotSupportedException("The model keeps its data in other files");
+            }
+            return File.ReadAllBytes(file.FullName);
+        });
+    }
+
+    private static MeshData ReadGltfScene(byte[] json, Func<JsonElement, byte[]> loadBuffer)
+    {
+        using var doc = JsonDocument.Parse(json);
         var root = doc.RootElement;
         foreach (var listName in new[] { "extensionsRequired" })
         {
@@ -180,7 +231,7 @@ public static class MeshReader
             }
         }
 
-        var gltf = new Gltf(root, bin.ToArray());
+        var gltf = new Gltf(root, loadBuffer(root));
         var positions = new List<float>();
         var normals = new List<float>();
         var indices = new List<uint>();
@@ -363,6 +414,313 @@ public static class MeshReader
             }
             return null;
         }
+    }
+
+    // ---------------- OBJ ----------------
+
+    /// <summary>Wavefront OBJ: "v" and "f" lines (polygons as fans, negative indices allowed).</summary>
+    public static MeshData ReadObj(ReadOnlySpan<byte> data)
+    {
+        var text = Encoding.UTF8.GetString(data);
+        var verts = new List<float>();
+        var faces = new List<uint>();
+        var poly = new List<uint>();
+        foreach (var raw in text.Split('\n'))
+        {
+            var line = raw.AsSpan().Trim();
+            if (line.Length < 2)
+            {
+                continue;
+            }
+            if (line[0] == 'v' && line[1] is ' ' or '\t')
+            {
+                var parts = line[2..].ToString().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+                if (parts.Length < 3)
+                {
+                    throw new MeshNotSupportedException("The OBJ file is damaged");
+                }
+                for (int k = 0; k < 3; k++)
+                {
+                    verts.Add(float.Parse(parts[k], NumberStyles.Float, CultureInfo.InvariantCulture));
+                }
+            }
+            else if (line[0] == 'f' && line[1] is ' ' or '\t')
+            {
+                poly.Clear();
+                int count = verts.Count / 3;
+                foreach (var token in line[2..].ToString().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
+                {
+                    var slash = token.IndexOf('/');
+                    int i = int.Parse(slash < 0 ? token : token[..slash], NumberStyles.Integer, CultureInfo.InvariantCulture);
+                    int ix = i > 0 ? i - 1 : count + i;
+                    if (ix < 0 || ix >= count)
+                    {
+                        throw new MeshNotSupportedException("The OBJ file is damaged");
+                    }
+                    poly.Add((uint)ix);
+                }
+                for (int k = 1; k + 1 < poly.Count; k++)
+                {
+                    faces.Add(poly[0]); faces.Add(poly[k]); faces.Add(poly[k + 1]);
+                }
+                if (faces.Count / 3 > MaxTriangles)
+                {
+                    throw new MeshNotSupportedException("Too many triangles for the quick peek");
+                }
+            }
+        }
+        if (faces.Count < 3)
+        {
+            throw new MeshNotSupportedException("The model has no triangles");
+        }
+        return Finish(verts.ToArray(), null, faces.ToArray(), null);
+    }
+
+    // ---------------- PLY ----------------
+
+    /// <summary>PLY (ASCII or binary): vertex x/y/z and the face index lists; other elements skipped.</summary>
+    public static MeshData ReadPly(ReadOnlySpan<byte> data)
+    {
+        int headerEnd = data.IndexOf("end_header"u8);
+        if (data.Length < 3 || !data[..3].SequenceEqual("ply"u8) || headerEnd < 0)
+        {
+            throw new MeshNotSupportedException("Not a PLY file");
+        }
+        int bodyStart = data[headerEnd..].IndexOf((byte)'\n');
+        if (bodyStart < 0)
+        {
+            throw new MeshNotSupportedException("The PLY file is damaged");
+        }
+        bodyStart += headerEnd + 1;
+
+        string format = "";
+        var elements = new List<(string Name, int Count, List<(string Name, string Type, string? CountType)> Props)>();
+        foreach (var raw in Encoding.ASCII.GetString(data[..headerEnd]).Split('\n'))
+        {
+            var p = raw.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (p.Length == 0) continue;
+            switch (p[0])
+            {
+                case "format" when p.Length > 1:
+                    format = p[1];
+                    break;
+                case "element" when p.Length > 2:
+                    elements.Add((p[1], int.Parse(p[2], CultureInfo.InvariantCulture), []));
+                    break;
+                case "property" when elements.Count > 0 && p.Length > 2:
+                    if (p[1] == "list" && p.Length > 4)
+                        elements[^1].Props.Add((p[4], p[3], p[2]));
+                    else
+                        elements[^1].Props.Add((p[2], p[1], null));
+                    break;
+            }
+        }
+
+        var verts = new List<float>();
+        var faces = new List<uint>();
+        if (format == "ascii")
+        {
+            var tokens = Encoding.ASCII.GetString(data[bodyStart..]).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+            int t = 0;
+            double Next() => t < tokens.Length ? double.Parse(tokens[t++], NumberStyles.Float, CultureInfo.InvariantCulture)
+                                               : throw new MeshNotSupportedException("The PLY file is damaged");
+            foreach (var el in elements)
+            {
+                for (int i = 0; i < el.Count; i++)
+                {
+                    ReadPlyItem(el, Next, verts, faces);
+                }
+            }
+        }
+        else if (format is "binary_little_endian" or "binary_big_endian")
+        {
+            bool big = format == "binary_big_endian";
+            var body = data[bodyStart..].ToArray();
+            int o = 0;
+            double Read(string type)
+            {
+                int size = type switch
+                {
+                    "char" or "uchar" or "int8" or "uint8" => 1,
+                    "short" or "ushort" or "int16" or "uint16" => 2,
+                    "int" or "uint" or "float" or "int32" or "uint32" or "float32" => 4,
+                    "double" or "float64" => 8,
+                    _ => throw new MeshNotSupportedException("The PLY file is damaged")
+                };
+                if (o + size > body.Length) throw new MeshNotSupportedException("The PLY file is damaged");
+                var span = body.AsSpan(o, size);
+                o += size;
+                if (big && size > 1)
+                {
+                    var tmp = span.ToArray(); System.Array.Reverse(tmp); span = tmp;
+                }
+                return type switch
+                {
+                    "char" or "int8" => (sbyte)span[0],
+                    "uchar" or "uint8" => span[0],
+                    "short" or "int16" => BitConverter.ToInt16(span),
+                    "ushort" or "uint16" => BitConverter.ToUInt16(span),
+                    "int" or "int32" => BitConverter.ToInt32(span),
+                    "uint" or "uint32" => BitConverter.ToUInt32(span),
+                    "float" or "float32" => BitConverter.ToSingle(span),
+                    _ => BitConverter.ToDouble(span)
+                };
+            }
+            foreach (var el in elements)
+            {
+                for (int i = 0; i < el.Count; i++)
+                {
+                    ReadPlyItem(el, null, verts, faces, Read);
+                }
+            }
+        }
+        else
+        {
+            throw new MeshNotSupportedException("The PLY file is damaged");
+        }
+        if (faces.Count < 3)
+        {
+            throw new MeshNotSupportedException("The model has no triangles (point clouds aren't shown)");
+        }
+        return Finish(verts.ToArray(), null, faces.ToArray(), null);
+    }
+
+    private static void ReadPlyItem((string Name, int Count, List<(string Name, string Type, string? CountType)> Props) el,
+        Func<double>? nextAscii, List<float> verts, List<uint> faces, Func<string, double>? readBinary = null)
+    {
+        double Value(string type) => readBinary is null ? nextAscii!() : readBinary(type);
+        float x = 0, y = 0, z = 0;
+        foreach (var prop in el.Props)
+        {
+            if (prop.CountType is { } countType)
+            {
+                int n = (int)Value(countType);
+                if (n < 0 || n > 1024) throw new MeshNotSupportedException("The PLY file is damaged");
+                var poly = new uint[n];
+                for (int k = 0; k < n; k++) poly[k] = (uint)Value(prop.Type);
+                if (el.Name == "face" && prop.Name is "vertex_indices" or "vertex_index")
+                {
+                    for (int k = 1; k + 1 < n; k++) { faces.Add(poly[0]); faces.Add(poly[k]); faces.Add(poly[k + 1]); }
+                    if (faces.Count / 3 > MaxTriangles) throw new MeshNotSupportedException("Too many triangles for the quick peek");
+                }
+                continue;
+            }
+            var v = (float)Value(prop.Type);
+            if (el.Name == "vertex")
+            {
+                if (prop.Name == "x") x = v; else if (prop.Name == "y") y = v; else if (prop.Name == "z") z = v;
+            }
+        }
+        if (el.Name == "vertex")
+        {
+            verts.Add(x); verts.Add(y); verts.Add(z);
+        }
+    }
+
+    // ---------------- 3MF ----------------
+
+    /// <summary>3MF: the main model part's meshes, placed by build items and components (Z up).</summary>
+    public static MeshData Read3mf(Stream stream)
+    {
+        using var zip = new ZipArchive(stream, ZipArchiveMode.Read, leaveOpen: true);
+        var entry = zip.Entries.FirstOrDefault(e => e.FullName.StartsWith("3D/", StringComparison.OrdinalIgnoreCase)
+                                                    && e.FullName.EndsWith(".model", StringComparison.OrdinalIgnoreCase))
+                    ?? throw new MeshNotSupportedException("The 3MF file has no model");
+        if (entry.Length > 512L * 1024 * 1024)
+        {
+            throw new MeshNotSupportedException("The file is too big for the quick peek");
+        }
+
+        var meshes = new Dictionary<string, (List<float> V, List<uint> T)>();
+        var components = new Dictionary<string, List<(string Id, Matrix4x4 M)>>();
+        var items = new List<(string Id, Matrix4x4 M)>();
+        string? current = null;
+        using (var xml = XmlReader.Create(entry.Open(), new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null, IgnoreComments = true }))
+        {
+            while (xml.Read())
+            {
+                if (xml.NodeType != XmlNodeType.Element) continue;
+                switch (xml.LocalName)
+                {
+                    case "object":
+                        current = xml.GetAttribute("id");
+                        break;
+                    case "vertex" when current is not null:
+                        var m = Mesh(current);
+                        m.V.Add(F(xml, "x")); m.V.Add(F(xml, "y")); m.V.Add(F(xml, "z"));
+                        break;
+                    case "triangle" when current is not null:
+                        var t = Mesh(current);
+                        t.T.Add(U(xml, "v1")); t.T.Add(U(xml, "v2")); t.T.Add(U(xml, "v3"));
+                        if (t.T.Count / 3 > MaxTriangles) throw new MeshNotSupportedException("Too many triangles for the quick peek");
+                        break;
+                    case "component" when current is not null && xml.GetAttribute("objectid") is { } cid && xml.GetAttribute("path") is null:
+                        if (!components.TryGetValue(current, out var list)) components[current] = list = [];
+                        list.Add((cid, Transform(xml.GetAttribute("transform"))));
+                        break;
+                    case "item" when xml.GetAttribute("objectid") is { } iid:
+                        items.Add((iid, Transform(xml.GetAttribute("transform"))));
+                        break;
+                }
+            }
+        }
+
+        var positions = new List<float>();
+        var indices = new List<uint>();
+        void Place(string id, Matrix4x4 world, int depth)
+        {
+            if (depth > 16) return;
+            if (meshes.TryGetValue(id, out var mesh))
+            {
+                uint baseVertex = (uint)(positions.Count / 3);
+                int vc = mesh.V.Count / 3;
+                for (int i = 0; i < mesh.V.Count; i += 3)
+                {
+                    var v = Vector3.Transform(new Vector3(mesh.V[i], mesh.V[i + 1], mesh.V[i + 2]), world);
+                    positions.Add(v.X); positions.Add(v.Y); positions.Add(v.Z);
+                }
+                foreach (var ix in mesh.T)
+                {
+                    if (ix >= vc) throw new MeshNotSupportedException("The 3D file is damaged");
+                    indices.Add(baseVertex + ix);
+                }
+                if (indices.Count / 3 > MaxTriangles) throw new MeshNotSupportedException("Too many triangles for the quick peek");
+            }
+            if (components.TryGetValue(id, out var parts))
+            {
+                foreach (var (cid, m) in parts) Place(cid, m * world, depth + 1);
+            }
+        }
+        if (items.Count == 0)
+        {
+            foreach (var id in meshes.Keys) Place(id, Matrix4x4.Identity, 0);
+        }
+        foreach (var (id, m) in items) Place(id, m, 0);
+        if (indices.Count < 3)
+        {
+            throw new MeshNotSupportedException("The model has no triangles");
+        }
+        return Finish(ZUpToYUp(positions.ToArray()), null, indices.ToArray(), null);
+
+        (List<float> V, List<uint> T) Mesh(string id)
+        {
+            if (!meshes.TryGetValue(id, out var m)) meshes[id] = m = ([], []);
+            return m;
+        }
+        static float F(XmlReader r, string name) =>
+            float.Parse(r.GetAttribute(name) ?? throw new MeshNotSupportedException("The 3MF file is damaged"), NumberStyles.Float, CultureInfo.InvariantCulture);
+        static uint U(XmlReader r, string name) =>
+            uint.Parse(r.GetAttribute(name) ?? throw new MeshNotSupportedException("The 3MF file is damaged"), NumberStyles.Integer, CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>3MF transform: 12 numbers m00 m01 m02 m10 … m32 (row vectors, like System.Numerics).</summary>
+    private static Matrix4x4 Transform(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return Matrix4x4.Identity;
+        var f = value.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Select(x => float.Parse(x, NumberStyles.Float, CultureInfo.InvariantCulture)).ToArray();
+        if (f.Length != 12) throw new MeshNotSupportedException("The 3MF file is damaged");
+        return new Matrix4x4(f[0], f[1], f[2], 0, f[3], f[4], f[5], 0, f[6], f[7], f[8], 0, f[9], f[10], f[11], 1);
     }
 
     // ---------------- shared ----------------

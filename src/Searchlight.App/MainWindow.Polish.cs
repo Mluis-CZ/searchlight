@@ -77,7 +77,7 @@ public sealed partial class MainWindow
             block.Text = name;
             return;
         }
-        var accent = (Brush)Application.Current.Resources["AccentTextFillColorPrimaryBrush"];
+        var accent = ThemeBrushes.AccentText(block);
         var at = 0;
         foreach (var (start, length) in ranges)
         {

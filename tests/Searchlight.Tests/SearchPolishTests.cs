@@ -87,6 +87,9 @@ public sealed class SearchPolishTests
     [InlineData(".stl", 2_000_000L, false, PeekKind.Model)]
     [InlineData(".glb", 30_000_000L, false, PeekKind.None)]
     [InlineData(".dwg", 2_000_000L, false, PeekKind.None)]
+    [InlineData(".svg", 50_000L, false, PeekKind.Svg)]
+    [InlineData(".MP4", 900_000_000L, false, PeekKind.Video)] // Windows makes the frame: size doesn't matter
+    [InlineData(".obj", 2_000_000L, false, PeekKind.Model)]
     [InlineData(".jpg", 0L, false, PeekKind.None)]
     [InlineData(".jpg", 10L, true, PeekKind.None)]
     public void PeekKind_FromExtensionAndSize(string ext, long size, bool isDir, PeekKind expected)

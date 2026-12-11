@@ -197,6 +197,57 @@ public static class ShellThumbnailService
         return icon;
     }
 
+    // DWGs without a saved picture: don't read their header again on every scroll
+    private static readonly ConcurrentDictionary<string, byte> NoDwgPicture = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The picture AutoCAD saves inside a DWG, or SolidWorks inside a part/assembly/drawing (what Explorer shows when a DWG thumbnail handler is
+    /// installed; Windows has none by default), for the preview panel. Reads a few KB of the file. Network files only in
+    /// "LiveAll" mode, like live shell thumbnails.
+    /// </summary>
+    public static async Task<ImageSource?> TryLoadSavedPictureAsync(
+        string fullPath, string? extension, bool isDirectory, int pixelSize, CancellationToken ct)
+    {
+        var ext = extension ?? System.IO.Path.GetExtension(fullPath);
+        var isDwg = Searchlight.Core.Preview.DwgThumbnailExtractor.IsDwg(ext);
+        if (isDirectory || !(isDwg || Searchlight.Core.Preview.SolidWorksPreviewExtractor.IsSolidWorksFile(ext))
+            || string.Equals(ThumbnailMode, "IconsOnly", StringComparison.OrdinalIgnoreCase)
+            || (IsUncPath(fullPath) && !string.Equals(ThumbnailMode, "LiveAll", StringComparison.OrdinalIgnoreCase))
+            || NoDwgPicture.ContainsKey(fullPath))
+        {
+            return null;
+        }
+
+        try
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(TimeSpan.FromSeconds(5));
+            var bytes = isDwg
+                ? await Searchlight.Core.Preview.DwgThumbnailExtractor.ExtractAsync(fullPath, timeout.Token).ConfigureAwait(true)
+                : await Searchlight.Core.Preview.SolidWorksPreviewExtractor.ExtractAsync(fullPath, timeout.Token).ConfigureAwait(true);
+            if (bytes is null)
+            {
+                if (NoDwgPicture.Count > 4096)
+                {
+                    NoDwgPicture.Clear();
+                }
+                NoDwgPicture.TryAdd(fullPath, 0);
+                return null;
+            }
+
+            var bitmap = new BitmapImage { DecodePixelWidth = pixelSize, DecodePixelType = DecodePixelType.Logical };
+            using var ras = new Windows.Storage.Streams.InMemoryRandomAccessStream();
+            await ras.WriteAsync(bytes.AsBuffer());
+            ras.Seek(0);
+            await bitmap.SetSourceAsync(ras);
+            return bitmap;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            return null; // locked, offline, timed out or not decodable: fall back to the icon
+        }
+    }
+
     public static async Task<ImageSource?> TryLoadCachedShellThumbnailAsync(
         string fullPath,
         int pixelSize = 44,

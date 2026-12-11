@@ -2539,6 +2539,7 @@
                     <StackPanel Spacing="8">
                         <!-- Preview card: the picture, PDF page or 3D model; otherwise a big file icon (like Explorer's details pane) -->
                         <Grid
+                            x:Name="PeekPanelCard"
                             Height="260"
                             CornerRadius="8"
                             BorderThickness="1"
