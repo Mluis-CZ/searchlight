@@ -32,6 +32,7 @@ internal static class CzechStrings
         ["Searching…"] = "Hledám…",
         ["Searching for \"{0}\"…"] = "Hledám „{0}“…",
         ["{0} results · {1} ms (local)"] = "Výsledků: {0} · {1} ms (místně)",
+        ["{0} result · {1} ms (local)"] = "Výsledek: {0} · {1} ms (místně)",
         ["No location named {0}"] = "Žádné umístění s názvem {0}",
         ["Autocomplete"] = "Automatické doplňování",
         ["Shows the rest of the best match in grey while you type. Tab or → accepts it."] = "Při psaní šedě doplní zbytek nejlepší shody. Tab nebo → ji přijme.",

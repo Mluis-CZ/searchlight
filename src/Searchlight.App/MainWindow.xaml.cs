@@ -94,7 +94,10 @@ public sealed partial class MainWindow : Window
         UpdateEmptyStateVisibility();
 
         // Register single global hotkey and single tray icon
-        _hotkeyService.Register(_hwnd);
+        if (!AppPaths.IsDemo) // the installed copy owns the hotkey
+        {
+            _hotkeyService.Register(_hwnd);
+        }
         ApplySavedHotkey();
         _hotkeyService.HotkeyPressed += OnGlobalHotkeyPressed;
 

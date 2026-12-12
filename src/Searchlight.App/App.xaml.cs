@@ -56,7 +56,9 @@ public partial class App : Application
         _userSettingsService = new UserSettingsService();
         _userSettingsService.Load();
         Searchlight.Core.Localization.Loc.SetLanguage(_userSettingsService.Current.Language);
-        _singleInstanceService = new SingleInstanceService();
+        _singleInstanceService = AppPaths.IsDemo
+            ? new SingleInstanceService(@"Local\Searchlight_Demo_Mutex", "Searchlight_Demo_Pipe")
+            : new SingleInstanceService();
         _globalHotkeyService = new GlobalHotkeyService();
         _systemTrayService = new SystemTrayService();
         _windowsStartupService = new WindowsStartupService();
@@ -261,14 +263,17 @@ public partial class App : Application
             return;
         }
 
-        ToastNotifier.Register(); // primary instance only; before any window/notification
+        if (!AppPaths.IsDemo)
+        {
+            ToastNotifier.Register(); // primary instance only; before any window/notification
+        }
 
         // Spec Section 27 Startup Lifecycle:
         // start -> initialize SQLite -> initialize services -> start watchers -> schedule periodic sync -> remain in background
         await _indexRepository.InitializeAsync();
         try
         {
-            if (CompanyConfig.TryLoad() is { } company &&
+            if (!AppPaths.IsDemo && CompanyConfig.TryLoad() is { } company &&
                 await company.ApplyAsync(_rootService, _userSettingsService))
             {
                 Log.Write(LogLevel.Information, "App", $"Applied company.json version {company.Version}");
@@ -319,7 +324,10 @@ public partial class App : Application
         // One preview window for the app's lifetime, created on first use (WebView2 starts then)
         _mainWindow.PreviewWindowFactory = () => _previewWindow ??= new PreviewWindow(_searchViewModel, _userSettingsService);
 
-        StartUpdateChecks(dispatcherQueue: Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread());
+        if (!AppPaths.IsDemo)
+        {
+            StartUpdateChecks(dispatcherQueue: Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread());
+        }
 #if DEBUG
         StartPreviewSmokeRun(cmdArgs);
         StartAutocompleteSmokeRun(cmdArgs);

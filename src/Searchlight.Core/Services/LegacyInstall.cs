@@ -15,6 +15,10 @@ public static class LegacyInstall
     /// </summary>
     public static void MigrateDataFolder(string? localAppData = null)
     {
+        if (localAppData is null && AppPaths.IsDemo)
+        {
+            return; // a demo copy never touches the real data
+        }
         try
         {
             var root = localAppData ?? Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);

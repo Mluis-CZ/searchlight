@@ -7,8 +7,7 @@ public static class LocalDatabaseConfig
 
     public static string GetDefaultDatabasePath()
     {
-        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        return Path.Combine(localAppData, ApplicationFolderName, DatabaseFileName);
+        return Path.Combine(AppPaths.LocalRoot, DatabaseFileName);
     }
 
     public static void ValidateLocalDatabasePath(string databasePath)

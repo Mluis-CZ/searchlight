@@ -421,8 +421,7 @@ public sealed partial class PreviewWindow : Window
         try
         {
             Web.Visibility = Visibility.Visible;
-            var userData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                LocalDatabaseConfig.ApplicationFolderName, "WebView2");
+            var userData = Path.Combine(AppPaths.LocalRoot, "WebView2");
             var env = await CoreWebView2Environment.CreateWithOptionsAsync(string.Empty, userData, new CoreWebView2EnvironmentOptions());
             await Web.EnsureCoreWebView2Async(env);
             var core = Web.CoreWebView2;

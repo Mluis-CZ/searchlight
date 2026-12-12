@@ -27,8 +27,7 @@ public sealed class UserSettingsService : IUserSettingsService
 
     public static string GetDefaultSettingsPath()
     {
-        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        return Path.Combine(localAppData, LocalDatabaseConfig.ApplicationFolderName, SettingsFileName);
+        return Path.Combine(AppPaths.LocalRoot, SettingsFileName);
     }
 
     public void Load()

@@ -12,9 +12,7 @@ namespace Searchlight.App.Services;
 /// </summary>
 internal static class PreviewStager
 {
-    private static readonly string CacheDir = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        LocalDatabaseConfig.ApplicationFolderName, "PreviewCache");
+    private static readonly string CacheDir = Path.Combine(AppPaths.LocalRoot, "PreviewCache");
 
     /// <summary>Chromium can't decode these; they are converted to PNG with Windows' own codecs.</summary>
     private static readonly HashSet<string> TranscodeToPng = new(StringComparer.OrdinalIgnoreCase) { ".tif", ".tiff", ".heic" };

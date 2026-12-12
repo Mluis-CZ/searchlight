@@ -949,7 +949,7 @@ public sealed partial class SearchViewModel : ObservableObject
             HasNoResults = Results.Count == 0;
             StatusText = Results.Count == 0 && _searchService.LastUnknownLocation is { } unknownLocation
                 ? Loc.F("No location named {0}", unknownLocation)
-                : Loc.F("{0} results · {1} ms (local)", Results.Count, LastQueryDurationMs.ToString("0.0"));
+                : ResultCountText(Results.Count, LastQueryDurationMs);
         }
         finally
         {
@@ -1011,7 +1011,7 @@ public sealed partial class SearchViewModel : ObservableObject
             }
             _searchOffset += page.Items.Count;
             HasMoreResults = page.HasMore;
-            StatusText = Loc.F("{0} results · {1} ms (local)", Results.Count, LastQueryDurationMs.ToString("0.0"));
+            StatusText = ResultCountText(Results.Count, LastQueryDurationMs);
         }
         catch (OperationCanceledException)
         {
@@ -1174,4 +1174,8 @@ public sealed partial class SearchViewModel : ObservableObject
     {
         IsSettingsOpen = !IsSettingsOpen;
     }
+
+    /// <summary>"1 result · 4.2 ms (local)" or "14 results · …".</summary>
+    private static string ResultCountText(int count, double ms) =>
+        Loc.F(count == 1 ? "{0} result · {1} ms (local)" : "{0} results · {1} ms (local)", count, ms.ToString("0.0"));
 }

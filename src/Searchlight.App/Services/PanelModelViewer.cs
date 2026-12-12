@@ -113,8 +113,7 @@ internal sealed class PanelModelViewer
             var web = new WebView2 { Visibility = Visibility.Collapsed, DefaultBackgroundColor = Colors.Transparent };
             _host.Children.Insert(1, web); // above the 3D peek, below the progress ring and messages
             _web = web;
-            var userData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                LocalDatabaseConfig.ApplicationFolderName, "WebView2");
+            var userData = Path.Combine(AppPaths.LocalRoot, "WebView2");
             var env = await CoreWebView2Environment.CreateWithOptionsAsync(string.Empty, userData, new CoreWebView2EnvironmentOptions());
             await web.EnsureCoreWebView2Async(env);
             var core = web.CoreWebView2;

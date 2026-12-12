@@ -23,8 +23,7 @@ public sealed class FileLog
 
     public FileLog(string? directory = null, LogLevel minLevel = LogLevel.Information)
     {
-        Directory = directory ?? Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Searchlight", "logs");
+        Directory = directory ?? Path.Combine(AppPaths.LocalRoot, "logs");
         _minLevel = minLevel;
         try
         {
