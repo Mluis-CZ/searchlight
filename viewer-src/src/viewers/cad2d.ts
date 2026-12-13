@@ -5,7 +5,7 @@ import {
 } from '@mlightcad/cad-simple-viewer';
 import { AcDbDatabaseConverterManager, AcDbFileType } from '@mlightcad/data-model';
 import { WarmLibreDwgConverter } from './warmDwgConverter';
-import dwgParserWorkerUrl from '../workers/dwgParser.worker.ts?worker&url';
+import dwgParserWorkerUrl from '../workers/dwgParserWorker.ts?worker&url';
 import { button, fetchBytes, toArrayBuffer } from '../fetchFile';
 import { Superseded, type Viewer, type ViewerContext } from '../types';
 

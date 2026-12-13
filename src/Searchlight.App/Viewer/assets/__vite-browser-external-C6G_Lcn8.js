@@ -1,1 +1,0 @@
-import{t as e}from"./dwgParser.worker-Wat1H5me.js";var t=/* @__PURE__ */ e(((e,t)=>{t.exports={}}));export default t();
