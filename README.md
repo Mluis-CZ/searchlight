@@ -4,6 +4,8 @@ Searchlight is a file search for Windows. Press <kbd>Ctrl</kbd>+<kbd>Space</kbd>
 see the file without opening it. It searches local folders and network shares from its own index on your PC,
 so results appear in milliseconds.
 
+![The Searchlight window after Ctrl+Space](assets/screenshots/launcher.png)
+
 ![Search results with a 3D model in the preview panel](assets/screenshots/search-and-preview.png)
 
 Windows 10 and 11 (x64). Free and open source under GPL-3.0.
@@ -41,8 +43,21 @@ Windows 10 and 11 (x64). Free and open source under GPL-3.0.
 
 ## Install
 
-Download `Searchlight-vX.Y.Z-Setup.exe` from [Releases](../../releases) and run it. Then press
-<kbd>Ctrl</kbd>+<kbd>B</kbd>, open **Locations** and add the folders you want to search.
+**With the installer:** download `Searchlight-vX.Y.Z-Setup.exe` from the
+[latest release](https://github.com/Mluis-CZ/searchlight/releases/latest) and run it. Windows may say
+"Windows protected your PC", because the installer is signed with a self-made certificate. Choose
+**More info**, then **Run anyway**.
+
+**From the command line:** paste this into PowerShell. It downloads the latest installer and opens it.
+
+```powershell
+$setup = "$env:TEMP\Searchlight-Setup.exe"; $release = Invoke-RestMethod https://api.github.com/repos/Mluis-CZ/searchlight/releases/latest; Invoke-WebRequest ($release.assets | Where-Object name -like "*-Setup.exe").browser_download_url -OutFile $setup -UseBasicParsing; Start-Process $setup
+```
+
+**From source:** see [Build](#build).
+
+Then press <kbd>Ctrl</kbd>+<kbd>Space</kbd>, <kbd>Ctrl</kbd>+<kbd>B</kbd>, open **Locations** and add the
+folders you want to search.
 
 | Keys | Action |
 |---|---|
@@ -64,12 +79,33 @@ in `%LOCALAPPDATA%\Searchlight`.
 
 ## Build
 
+Install Git and the .NET 10 SDK, then open a new PowerShell window:
+
+```powershell
+winget install --id Git.Git -e
+winget install --id Microsoft.DotNet.SDK.10 -e
+```
+
+Build Searchlight and start it:
+
+```powershell
+git clone https://github.com/Mluis-CZ/searchlight.git
+cd searchlight
+dotnet publish src/Searchlight.App/Searchlight.App.csproj -c Release -r win-x64 -p:Platform=x64 --self-contained true -o "$env:LOCALAPPDATA\Programs\Searchlight"
+& "$env:LOCALAPPDATA\Programs\Searchlight\Searchlight.App.exe"
+```
+
+A copy built this way has no uninstall entry. To update it, close Searchlight, run `git pull`
+and publish again.
+
+For development:
+
 ```powershell
 dotnet build Searchlight.sln -c Debug
 dotnet test Searchlight.sln -c Debug --no-build
 ```
 
-Needs the .NET 10 SDK. The preview page is built from `viewer-src/` with `npm ci && npm run build` (Node 22).
+The preview page is built from `viewer-src/` with `npm ci && npm run build` (Node 22).
 
 ## Licence
 
