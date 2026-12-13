@@ -15,6 +15,7 @@ each under its own licence.
 | [SheetJS Community Edition](https://sheetjs.com) (`xlsx`, Excel) | Apache-2.0 |
 | [lodash-es](https://lodash.com) | MIT |
 | [@velipso/polybool](https://github.com/velipso/polybool) | 0BSD |
+| [Liberation Sans](https://github.com/liberationfonts/liberation-fonts) 2.1.5 (text in DWG/DXF drawings) | SIL OFL 1.1 |
 
 CAD fonts (SHX) are not included in this repository. The 2D viewer uses any fonts placed in
 `viewer-src/public/fonts/` (see `npm run fetch-fonts`); you are responsible for the licence of fonts you add.

@@ -1,1 +1,7 @@
-[]
+[
+  {
+    "file": "LiberationSans-Regular.ttf",
+    "name": ["liberation sans", "arial", "simsun", "simhei", "simkai", "simfang", "msyh", "tahoma", "verdana"],
+    "type": "mesh"
+  }
+]

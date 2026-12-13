@@ -12,3 +12,6 @@ perf-baseline.md export-ignore
 scripts/export-public.ps1 export-ignore
 viewer-src/public/fonts/** export-ignore
 src/Searchlight.App/Viewer/fonts/** export-ignore
+# ...except the free fallback font (SIL OFL 1.1); the export lists it in fonts.json
+viewer-src/public/fonts/LiberationSans-* -export-ignore
+src/Searchlight.App/Viewer/fonts/LiberationSans-* -export-ignore
