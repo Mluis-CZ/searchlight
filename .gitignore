@@ -13,6 +13,19 @@ dist/
 
 ## Test results
 TestResults/
+docs/screenshots/
+
+## Logs, dumps and leftovers
+*.log
+*.dmp
+*.bak
+*.orig
+*.tmp
+
+## Local tool state
+.superpowers/
+.claude/settings.local.json
+graphify-out/
 
 ## Windows reserved-name artifact from shell redirects
 nul

@@ -243,7 +243,7 @@ public sealed class AutocompleteViewModelTests
         Assert.Equal([".dwg"], search.LastExtensions);
     }
 
-    // ---- No-results actions (0.1.19): each button shows only when its filter narrows the search ----
+    // ---- No-results actions: each button shows only when its filter narrows the search ----
 
     [Fact]
     public async Task NoResultsActions_NothingToUndo_ByDefault()

@@ -1,10 +1,10 @@
 using Searchlight.Core.Models;
+using Searchlight.Core.Services;
 
-namespace Searchlight.Core.Services;
+namespace Searchlight.Tests;
 
 /// <summary>
-/// Phase 1 local in-memory mock search service & root service so the Windows 11 Launcher shell
-/// can be exercised immediately with zero network I/O before Phase 2 SQLite FTS5 wiring.
+/// In-memory root service with two sample roots, for view model tests without a database.
 /// </summary>
 public sealed class MockSearchRootService : ISearchRootService
 {
@@ -145,6 +145,7 @@ public sealed class MockSearchRootService : ISearchRootService
     }
 }
 
+/// <summary>In-memory search over a few sample results.</summary>
 public sealed class MockLocalSearchService : ISearchService
 {
     private readonly ISearchRootService _rootService;

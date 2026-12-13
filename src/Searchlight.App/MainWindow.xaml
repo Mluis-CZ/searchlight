@@ -210,7 +210,6 @@
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="HorizontalAlignment" Value="Center" />
         </Style>
-        <!-- Pill-shaped toggle chip (Windows 11 filter-chip look); checked = accent fill -->
         <!-- Quick start pickers under the empty search box: compact pills -->
         <Style x:Key="QuickPickerStyle" TargetType="DropDownButton">
             <Setter Property="CornerRadius" Value="14" />

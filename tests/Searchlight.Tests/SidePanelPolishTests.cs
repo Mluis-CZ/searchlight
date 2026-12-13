@@ -4,7 +4,7 @@ using Searchlight.Core.Models;
 namespace Searchlight.Tests;
 
 /// <summary>
-/// 0.1.20 side-panel polish: the pre-draw surface colour, the pin setting, semantic status tones,
+/// Side-panel polish: the pre-draw surface colour, the pin setting, semantic status tones,
 /// the "no instant hover tooltips in settings" rule (help text lives on ⓘ buttons instead), and the
 /// bundled Fluent colour icons.
 /// </summary>

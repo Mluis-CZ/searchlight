@@ -124,8 +124,8 @@ public sealed class SearchRoot : INotifyPropertyChanged
     public IReadOnlyList<string> GetNormalizedExcludedPrefixes()
         => ParsePrefixList(ExcludedPrefixes);
 
-    // Parsed exclusion lists, cached per raw string — ShouldExcludeFile runs for every
-    // file of a scan (855k+ calls) and used to re-parse the lists each time.
+    // Parsed exclusion lists, cached per raw string: ShouldExcludeFile runs for every
+    // file of a scan (855k+ calls).
     // Immutable holders swapped by reference → safe for the parallel scanner's threads.
     private sealed record ExtensionCache(string Raw, HashSet<string> Set);
     private sealed record PrefixCache(string Raw, IReadOnlyList<string> List);

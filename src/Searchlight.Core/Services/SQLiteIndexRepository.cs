@@ -588,7 +588,7 @@ public sealed class SQLiteIndexRepository : ISQLiteIndexRepository
     }
 
     /// <summary>
-    /// Phase 3: index-backed lowercase name for exact/prefix probes.
+    /// Index-backed lowercase name for exact/prefix probes.
     /// Rerunnable: column + index are IF-guarded, backfill only touches NULL rows.
     /// The update trigger is rescoped to FTS columns first so the backfill doesn't
     /// rewrite the entire FTS index row-by-row.
@@ -645,10 +645,9 @@ public sealed class SQLiteIndexRepository : ISQLiteIndexRepository
             }
         }
 
-        // Phase 4: fixed bm25 weights for the FTS5 'rank' fast path —
+        // Fixed bm25 weights for the FTS5 'rank' fast path —
         // ORDER BY rank then streams top-N without a SQL bm25() call per row.
-        // Column order: Name=11, ParentPath=4, Extension=4 (the old FullPath column's weight of 1 folded
-        // into Name and ParentPath, whose words it repeated: keeps the previous ordering).
+        // Column order: Name=11, ParentPath=4, Extension=4.
         await using (var rankCmd = connection.CreateCommand())
         {
             rankCmd.CommandText = "INSERT INTO FileIndexFts(FileIndexFts, rank) VALUES('rank', 'bm25(11,4,4)');";
@@ -1085,7 +1084,7 @@ public sealed class SQLiteIndexRepository : ISQLiteIndexRepository
     {
         await using var connection = await OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var cmd = connection.CreateCommand();
-        // Rule 9: Disabling a root does NOT delete its index
+        // Disabling a root keeps its index
         cmd.CommandText = "UPDATE SearchRoot SET Enabled = $enabled WHERE Id = $id;";
         cmd.Parameters.AddWithValue("$enabled", enabled ? 1 : 0);
         cmd.Parameters.AddWithValue("$id", rootId);

@@ -441,7 +441,7 @@ public sealed partial class RootManagementViewModel : ObservableObject
 
     public async Task SetRootEnabledAsync(long rootId, bool enabled, CancellationToken cancellationToken = default)
     {
-        // Rule 7 & 16: Disabling a root excludes from global search and never deletes its local index
+        // Disabling only excludes the root from global search; its local index stays
         await _rootService.SetRootEnabledAsync(rootId, enabled, cancellationToken).ConfigureAwait(true);
 
         // Update the item in place instead of rebuilding the collection — a full
@@ -543,7 +543,6 @@ public sealed partial class RootManagementViewModel : ObservableObject
         }
 
         var removedName = root.Name;
-        // Rule 6: Removing a root removes only local index/configuration. Never delete source files.
         await _rootService.RemoveRootAsync(root.Id, cancellationToken).ConfigureAwait(true);
         await LoadRootsAsync(cancellationToken).ConfigureAwait(true);
         FeedbackMessage = Loc.F("Removed '{0}' from local configuration and index (network files untouched).", removedName);

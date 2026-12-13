@@ -146,7 +146,7 @@ public sealed class FileScanner : IFileScanner
                 }
                 catch (Exception ex)
                 {
-                    // One unreadable subdirectory never aborts the scan (Rule 28); an
+                    // One unreadable subdirectory never aborts the scan; an
                     // unreadable ROOT fails the scan like the sequential walker does.
                     if (dir.Depth == 0)
                     {
@@ -328,7 +328,7 @@ public sealed class FileScanner : IFileScanner
 
         protected override bool ContinueOnError(int error)
         {
-            // Rule 28: One inaccessible, broken-symlink, or timed-out subdirectory on a UNC share
+            // One inaccessible, broken-symlink, or timed-out subdirectory on a UNC share
             // must NEVER abort scanning the remaining subdirectories of the root.
             return true;
         }

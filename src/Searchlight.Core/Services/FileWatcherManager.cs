@@ -154,7 +154,7 @@ public sealed class FileWatcherManager : IFileWatcherManager
         }
         catch (Exception ex)
         {
-            // Rule 18: On watcher failure, log, preserve current index, rely on periodic sync
+            // Keep the current index; the retry loop and periodic sync catch up
             _logger.LogWarning(ex, "Failed to start FileSystemWatcher for root {RootId} ({RootPath}); will retry", root.Id, root.Path);
             MarkFailed(root);
             return false;
@@ -221,7 +221,6 @@ public sealed class FileWatcherManager : IFileWatcherManager
 
     private void OnWatcherError(SearchRoot root, Exception? exception)
     {
-        // Rule 16 & 18: 1. log, 2. attempt restart, 3. preserve current index, 4. rely on periodic sync
         // Buffer overflow (bulk copy) or SMB connection drop: either way events were lost,
         // so the restart is followed by a catch-up incremental sync.
         _logger.LogWarning(exception, "FileSystemWatcher error on root {RootId} ({RootPath}). Restarting with catch-up sync.", root.Id, root.Path);

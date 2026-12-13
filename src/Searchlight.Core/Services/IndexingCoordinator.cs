@@ -131,7 +131,7 @@ public sealed class IndexingCoordinator : IIndexingCoordinator
             cancellationToken.ThrowIfCancellationRequested();
             try
             {
-                // Rule 17 & 18: One failed root must never stop other roots
+                // One failed root must never stop other roots
                 await SynchronizeRootAsync(root.Id, cancellationToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -152,7 +152,7 @@ public sealed class IndexingCoordinator : IIndexingCoordinator
         => ExecuteFullOrRebuildScanAsync(rootId, clearExistingBeforeScan: true, preemptExisting: true, cancellationToken);
 
     /// <summary>
-    /// Incremental synchronization (Spec Section 15):
+    /// Incremental synchronization:
     /// unchanged -> skip, changed -> update, new -> insert, missing -> delete.
     /// Preserves local index if the network root is temporarily unavailable.
     /// </summary>
@@ -223,7 +223,7 @@ public sealed class IndexingCoordinator : IIndexingCoordinator
                     }
                 }
 
-                // Progress ~4x per second instead of every 250 items (was ~3,400 UI updates per sync)
+                // Progress by time (~4x per second): per item count means thousands of UI updates on a big sync
                 if (stageSw.ElapsedMilliseconds >= nextProgressMs)
                 {
                     nextProgressMs = stageSw.ElapsedMilliseconds + ProgressIntervalMs;

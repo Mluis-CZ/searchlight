@@ -69,7 +69,7 @@ public sealed partial class MainWindow : Window
         ViewModel = viewModel;
         ViewModel.ItemNotFound += async (_, result) => await ShowItemNotFoundDialogAsync(result);
 
-        // Phase 1 warm-up: fill OS/SQLite page caches in the background so the
+        // Warm-up: fill OS/SQLite page caches in the background so the
         // first Ctrl+Space query doesn't pay the ~16s cold-disk penalty.
         _ = Task.Run(() => SearchRepository.WarmUpIndexAsync());
         RootManagement = rootManagement;
@@ -93,7 +93,6 @@ public sealed partial class MainWindow : Window
         ApplyPresentationLayout(ViewModel.CurrentPresentationMode);
         UpdateEmptyStateVisibility();
 
-        // Register single global hotkey and single tray icon
         if (!AppPaths.IsDemo) // the installed copy owns the hotkey
         {
             _hotkeyService.Register(_hwnd);
@@ -488,9 +487,8 @@ public sealed partial class MainWindow : Window
 
             if (!opening && resizes)
             {
-                // The old ending dropped the clip first (StopWindowBoundsAnimation) while the window
-                // was still wide, so the whole panel flashed back for a frame before the shrink.
-                // Keep the clip; freeze the main column at its current width so collapsing the
+                // Dropping the clip (StopWindowBoundsAnimation) while the window is still wide would
+                // flash the whole panel for a frame. Keep the clip; freeze the main column at its current width so collapsing the
                 // panel and shrinking the window change nothing visible; let XAML present each step.
                 MainColumn.Width = new GridLength(Math.Max(1.0, MainColumn.ActualWidth));
                 CompanionPanelColumn.Width = new GridLength(0);
@@ -1002,7 +1000,7 @@ public sealed partial class MainWindow : Window
         bool nativeChrome = _settingsService.Current.UseNativeWindowChrome;
         bool wasVisible = _isLauncherVisible;
 
-        // Zero network I/O on launcher activation (Rules v4 Section 12 & 23)
+        // No network I/O here: opening the launcher must never wait for a share
         ApplyPresentationLayout(ViewModel.CurrentPresentationMode);
         ViewModel.RefreshFreshness(); // in-memory only: re-renders "synced N min ago"
 

@@ -53,9 +53,7 @@ public sealed class SearchService : ISearchService
         CancellationToken cancellationToken = default)
     {
         // Live read — the enabled set is correctness-critical (toggle then search
-        // immediately must converge). One GetAllRootsAsync round-trip replaces the
-        // old GetEnabledRootsAsync + GetAllRootsAsync pair; exclusion metadata is
-        // read from the same fresh list.
+        // immediately must converge). Exclusion metadata comes from the same fresh list.
         var roots = await _searchRootService.GetAllRootsAsync(cancellationToken).ConfigureAwait(false);
         var enabledRoots = roots.Where(r => r.Enabled).ToList();
         if (enabledRoots.Count == 0)
@@ -225,9 +223,8 @@ public sealed class SearchService : ISearchService
             }
         }
 
-        // Exclusions are pushed into SQL — LIMIT applies to valid results only, so
-        // excluded hits can no longer silently eat the candidate window (the old
-        // fetch-500-then-filter approach dropped real matches on large indexes).
+        // Exclusions are pushed into SQL, so LIMIT applies to valid results only: filtering
+        // afterwards would drop real matches on large indexes.
         var globalExts = SearchRoot.ParseExtensionList(GlobalExcludedExtensions);
         var globalPrefixes = SearchRoot.ParsePrefixList(GlobalExcludedPrefixes);
         var rootsById = rootsMetadata.ToDictionary(r => r.Id);

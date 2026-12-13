@@ -108,7 +108,7 @@ public sealed class SearchRootService : ISearchRootService
             return (false, "Root configuration not found.");
         }
 
-        // Run directory check on background thread so UI thread is never blocked (Rule 27)
+        // Off the UI thread: the check can block for seconds on an offline share
         bool accessible;
         string? error = null;
         try
@@ -126,7 +126,7 @@ public sealed class SearchRootService : ISearchRootService
         }
 
         var nextStatus = accessible ? SearchRootStatus.Ready : SearchRootStatus.Unavailable;
-        // Rule 19 & 21: Network failure marks root Unavailable and preserves existing local index
+        // A network failure only marks the root Unavailable; its local index stays
         await _indexRepository.UpdateRootStatusAsync(rootId, nextStatus, error, cancellationToken: cancellationToken).ConfigureAwait(false);
         RootsChanged?.Invoke(this, EventArgs.Empty);
 
@@ -135,7 +135,7 @@ public sealed class SearchRootService : ISearchRootService
 
     public async Task RemoveRootAsync(long rootId, CancellationToken cancellationToken = default)
     {
-        // Rule 6: Removing a root removes only local index/configuration. Never delete source files.
+        // Removes only the local index and configuration, never source files
         await _indexRepository.DeleteRootAndIndexAsync(rootId, cancellationToken).ConfigureAwait(false);
         RootsChanged?.Invoke(this, EventArgs.Empty);
     }

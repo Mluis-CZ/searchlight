@@ -90,8 +90,8 @@ public sealed class SearchResult
     public string TypeBadgeStrokeHex => "#66" + IconColorHex[1..];
 
     /// <summary>
-    /// Spec Section 25: Do not allow long UNC paths to dominate the UI.
-    /// Shows the trailing folder segments while preserving full UNC path in FullPath and tooltip.
+    /// The trailing folder segments only, so long UNC paths don't dominate the UI
+    /// (the full path stays in <see cref="FullPath"/> and the tooltip).
     /// </summary>
     public string UsefulParentPath => FormatUsefulParentPath(ParentPath);
 

@@ -8,7 +8,7 @@ using Xunit.Abstractions;
 namespace Searchlight.Tests;
 
 /// <summary>
-/// Phase 2 regression safety net: fixed fixture + fixed queries → golden snapshot
+/// Regression safety net: fixed fixture + fixed queries → golden snapshot
 /// of the full top-50 (ids + scores) produced by the CURRENT SQL. Any ranking
 /// change in later phases must produce a diff listing query, rank position and
 /// item — never a silent change. Regenerate with REGEN_GOLDEN=1.

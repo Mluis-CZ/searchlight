@@ -907,7 +907,7 @@ public sealed partial class SearchViewModel : ObservableObject
             var sw = Stopwatch.StartNew();
 
         // Offload the synchronous SQLite/FTS5 work to a threadpool thread — Microsoft.Data.Sqlite
-        // is synchronous internally, so awaiting it directly blocked the UI thread during typing.
+        // is synchronous internally, so awaiting it directly would block the UI thread during typing.
         // Each query opens its own connection and WAL mode allows concurrent readers, so
         // overlapping (superseded) queries are safe; stale results are dropped by the
         // cancellation check below before touching Results.
@@ -1020,7 +1020,7 @@ public sealed partial class SearchViewModel : ObservableObject
 
     public void SelectScopeByShortcutIndex(int shortcutNumber)
     {
-        // Spec Section 24: Ctrl + 0 -> All enabled roots, Ctrl + 1 -> root 1, Ctrl + 2 -> root 2, etc.
+        // Ctrl + 0 -> All enabled roots, Ctrl + 1 -> root 1, Ctrl + 2 -> root 2, etc.
         if (shortcutNumber < 0 || shortcutNumber >= ScopeOptions.Count)
         {
             return;

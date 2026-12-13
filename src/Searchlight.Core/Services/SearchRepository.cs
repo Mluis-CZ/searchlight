@@ -41,7 +41,7 @@ public sealed class SearchRepository : ISearchRepository
         => SearchAsync(query, rootIds, limit, fileTypeFilter, null, null, null, cancellationToken);
 
     /// <summary>
-    /// Phase 1 warm-up: sequentially reads index.db (+ WAL) on a background call to
+    /// Warm-up: sequentially reads index.db (+ WAL) on a background call to
     /// fill the OS file cache, then runs a trivial query to warm the SQLite page
     /// cache — so the first user search doesn't pay the cold-disk penalty.
     /// Never throws: missing/locked/rebuilding DB just logs and returns.
@@ -194,7 +194,7 @@ public sealed class SearchRepository : ISearchRepository
             return single;
         }
 
-        // Phase 4 two-stage: the FTS5 'rank' fast path streams the top-N candidates
+        // Two stages: the FTS5 'rank' fast path streams the top-N candidates
         // (~600) by weighted bm25 — no JOIN/CASE/bm25() UDF per matched row. Exact and
         // prefix name hits are unioned in from the NameLower index so a strong name
         // match can never be crowded out of the candidate window. Filters and the
@@ -259,10 +259,8 @@ public sealed class SearchRepository : ISearchRepository
         var results = new List<SearchResult>(Math.Min(limit, 64));
         var seenIds = new HashSet<long>();
 
-        // Single query path for all pages: mixing name-first (page 1) with the broad
-        // query (page 2+) produced different orderings and cross-page duplicates.
-        // The two-stage 'rank' window already handles the large-match case, so
-        // name-first was redundant — removed for consistent pagination.
+        // One query path for all pages: a different query for page 1 would give
+        // different orderings and duplicates across pages.
         pMatch.Value = ftsMatchQuery;
         await using (var reader = await cmd.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
         {

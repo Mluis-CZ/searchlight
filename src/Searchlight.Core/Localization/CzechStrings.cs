@@ -360,7 +360,7 @@ internal static class CzechStrings
         // Language picker
         ["English"] = "Angličtina",
 
-        // Side panel header, compact settings and the location dialog (0.1.20)
+        // Side panel header, compact settings and the location dialog
         ["Add location"] = "Přidat umístění",
         ["Display name"] = "Zobrazovaný název",
         ["Folder or network path"] = "Složka nebo síťová cesta",

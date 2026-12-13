@@ -128,7 +128,7 @@ public sealed class Phase3MultipleRootsTests : IDisposable
         Assert.NotNull(updatedRoot.ErrorMessage);
         Assert.Equal(1, updatedRoot.IndexedItemCount);
 
-        // Unavailable root must still return locally indexed results! (Spec Section 19)
+        // Unavailable root must still return locally indexed results
         var resultsDuringOutage = await searchService.SearchAsync("006.0000.00231");
         Assert.Single(resultsDuringOutage);
 

@@ -114,10 +114,6 @@ public partial class App : Application
         };
     }
 
-    /// <summary>
-    /// Background-only: 2 min after start, then every 12 h. Touches the network share
-    /// on its own schedule — never during launcher activation or search.
-    /// </summary>
 #if DEBUG
     /// <summary>
     /// Debug builds only: <c>--preview-smoke "file1|file2|..."</c> previews each file in turn (one every
@@ -233,6 +229,10 @@ public partial class App : Application
     private static extern int GetWindowText(nint hwnd, System.Text.StringBuilder text, int max);
 #endif
 
+    /// <summary>
+    /// Background-only: 2 min after start, then every 12 h. Touches the network share
+    /// on its own schedule — never during launcher activation or search.
+    /// </summary>
     private void StartUpdateChecks(Microsoft.UI.Dispatching.DispatcherQueue dispatcherQueue)
     {
         var current = typeof(App).Assembly.GetName().Version ?? new Version(0, 0);
@@ -255,7 +255,7 @@ public partial class App : Application
 
     protected override async void OnLaunched(LaunchActivatedEventArgs args)
     {
-        // Rule 27 & 36.30: Single-instance behavior; second launch activates existing process
+        // Single instance: a second launch activates the running one
         if (!_singleInstanceService.TryAcquirePrimaryInstance())
         {
             await _singleInstanceService.NotifyPrimaryInstanceAsync();
@@ -268,8 +268,6 @@ public partial class App : Application
             ToastNotifier.Register(); // primary instance only; before any window/notification
         }
 
-        // Spec Section 27 Startup Lifecycle:
-        // start -> initialize SQLite -> initialize services -> start watchers -> schedule periodic sync -> remain in background
         await _indexRepository.InitializeAsync();
         try
         {
@@ -292,11 +290,10 @@ public partial class App : Application
             _indexingCoordinator.StartPeriodicSync(TimeSpan.FromMinutes(_userSettingsService.Current.PeriodicSyncMinutes));
         }
 
-        // Automatically scan unindexed roots and synchronize existing enabled roots in the background
-        // (running each root concurrently so smaller shares finish immediately without waiting behind huge shares).
         var cmdArgs = Environment.GetCommandLineArgs();
         bool startInBackground = cmdArgs.Any(a => string.Equals(a, WindowsStartupService.BackgroundStartupArg, StringComparison.OrdinalIgnoreCase));
 
+        // Scan new roots and sync the others, all at once so small shares don't wait behind huge ones
         _ = Task.Run(async () =>
         {
             if (startInBackground)
@@ -341,8 +338,6 @@ public partial class App : Application
             _contentIndexer.Dispose();
         };
 
-        // Spec Section 27 & Rules Section 25: When started with --background (Windows startup),
-        // remain in background; when launched interactively by the user, show the launcher immediately.
         if (startInBackground)
         {
             _mainWindow.HideLauncher();
